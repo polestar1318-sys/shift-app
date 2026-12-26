@@ -236,6 +236,7 @@ details .card{box-shadow:none;border-radius:0}
 .seven{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.seven .tog{min-width:0;min-height:50px;font-size:17px;padding:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two .tog{min-height:52px}
 .cand[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+#wCity{width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;font:inherit;font-size:17px;padding:0 12px;margin:4px 0 10px}
 </style>
 </head>
 <body>
@@ -263,6 +264,19 @@ details .card{box-shadow:none;border-radius:0}
       <h2>지금 내 근무</h2>
       <ul class="say" id="say"></ul>
       <button class="btn primary wide" id="openRule" style="min-height:54px;font-size:17px">근무·휴무 설정하기</button>
+    </div>
+    <div class="card" id="wCard" hidden>
+      <h2>홈 화면 위젯</h2>
+      <p class="hint">오늘 근무와 날씨를 홈 화면에서 봐요. 날씨를 볼 지역을 고르세요.</p>
+      <select id="wCity" aria-label="날씨 지역"></select>
+      <button class="btn primary wide" id="wAdd" style="margin-top:0">홈 화면에 위젯 놓기</button>
+      <p class="hint" style="margin:10px 0 0">날씨 자료: Open-Meteo.com</p>
+    </div>
+    <div class="card" id="wGet" hidden>
+      <h2>홈 화면 위젯</h2>
+      <p class="hint">위젯은 갤럭시용 앱에서만 돼요. ① 앱을 받아 설치하고 ② 지금 근무와 메모를 옮기세요.</p>
+      <a class="btn primary wide" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="https://github.com/polestar1318-sys/shift-app/releases/latest/download/shift.apk">① 앱 받기</a>
+      <button class="btn wide" id="wMove">② 설치한 앱으로 옮기기</button>
     </div>
     <div class="card">
       <h2>화면 색</h2>
@@ -461,6 +475,7 @@ details .card{box-shadow:none;border-radius:0}
     ['--bg','--surface','--ink','--muted','--line','--soft','--accent'].forEach(function(k,i){e.style.setProperty(k,v[i])});
     e.style.setProperty('--accent-ink',dark?v[0]:'#ffffff');
     var m=document.querySelector('meta[name=theme-color]'); if(m) m.content=v[0];
+    if(NA) NA.look(v[0],dark);
   }
   mq.addEventListener('change',applyLook);
   function renderLook(){
@@ -472,7 +487,10 @@ details .card{box-shadow:none;border-radius:0}
   $('#modes').addEventListener('click',function(e){var b=e.target.closest('[data-lk]'); if(!b) return; S.look=b.dataset.lk; save(); renderLook()});
   function sh(id){for(var i=0;i<S.shifts.length;i++) if(S.shifts[i].id===id) return S.shifts[i]; return null}
   S.pattern=S.pattern.filter(sh);
-  function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){toast('저장이 안 됐어요. 크롬에서 열어 주세요');return false}}
+  /* 갤럭시용 앱 안에서 열렸을 때만 있는 통로. 위젯이 그릴 내용을 넘긴다 */
+  var NA=window.ShiftNative||null, APK_READY=false;
+  function toNative(){if(NA) try{NA.save(JSON.stringify(Object.assign({pal:THEMES[S.theme]},S)))}catch(e){}}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(S));toNative();return true}catch(e){toast('저장이 안 됐어요. 크롬에서 열어 주세요');return false}}
 
   var brushId=S.shifts[0].id, patBrush=S.shifts[0].id, sheetN=null, found=null;
 
@@ -646,20 +664,40 @@ details .card{box-shadow:none;border-radius:0}
 
   /* ---------- 백업 ---------- */
   $('#bkSave').addEventListener('click',function(){
+    if(NA){NA.backup('근무표_백업_'+iso(todayN)+'.json',JSON.stringify(S));return}
     var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
     a.download='근무표_백업_'+iso(todayN)+'.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(a.href)},5000); toast('다운로드 폴더에 저장해요');
   });
   $('#bkLoad').addEventListener('click',function(){$('#bkFile').click()});
   $('#bkFile').addEventListener('change',function(){
     var f=this.files[0]; this.value=''; if(!f) return;
-    f.text().then(function(x){
-      var d=JSON.parse(x), ok=function(id){return typeof id==='string'&&/^[a-z0-9]{1,20}$/.test(id)};
-      if(!d||!Array.isArray(d.shifts)||!d.shifts.length||typeof d.anchor!=='number'||!Array.isArray(d.pattern)||!d.shifts.every(function(s){return s&&ok(s.id)})) throw 0;
-      if(!confirm('지금 근무와 메모를 백업 내용으로 바꿀까요?')) return;
-      d.setup=true; if(!save()) return;
-      localStorage.setItem(KEY,JSON.stringify(d)); location.reload();
-    }).catch(function(){toast('백업 파일을 읽을 수 없어요')});
+    f.text().then(importState).catch(function(){toast('백업 파일을 읽을 수 없어요')});
   });
+  function importState(x){
+    var d=JSON.parse(x), ok=function(id){return typeof id==='string'&&/^[a-z0-9]{1,20}$/.test(id)};
+    if(!d||!Array.isArray(d.shifts)||!d.shifts.length||typeof d.anchor!=='number'||!Array.isArray(d.pattern)||!d.shifts.every(function(s){return s&&ok(s.id)})) throw 0;
+    if(!confirm('지금 근무와 메모를 가져온 내용으로 바꿀까요?')) return;
+    if(!save()) return;
+    d.setup=true; localStorage.setItem(KEY,JSON.stringify(d)); location.reload();
+  }
+
+  /* ---------- 홈 화면 위젯 ---------- */
+  var CITY='서울 37.57 126.98,인천 37.46 126.71,수원 37.26 127.03,성남 37.42 127.13,용인 37.24 127.18,고양 37.66 126.83,부천 37.50 126.77,안산 37.32 126.83,안양 37.39 126.95,화성 37.20 126.83,평택 36.99 127.11,시흥 37.38 126.80,김포 37.62 126.72,파주 37.76 126.78,의정부 37.74 127.03,남양주 37.64 127.22,광주(경기) 37.43 127.26,이천 37.27 127.44,안성 37.01 127.28,오산 37.15 127.08,포천 37.89 127.20,여주 37.30 127.64,춘천 37.88 127.73,원주 37.34 127.92,강릉 37.75 128.88,속초 38.21 128.59,대전 36.35 127.38,세종 36.48 127.29,청주 36.64 127.49,충주 36.99 127.93,제천 37.13 128.19,음성 36.94 127.69,진천 36.86 127.44,천안 36.82 127.11,아산 36.79 127.00,서산 36.78 126.45,당진 36.89 126.63,공주 36.45 127.12,보령 36.33 126.61,논산 36.19 127.10,홍성 36.60 126.66,광주 35.16 126.85,목포 34.81 126.39,여수 34.76 127.66,순천 34.95 127.49,광양 34.94 127.70,나주 35.02 126.71,전주 35.82 127.15,군산 35.97 126.74,익산 35.95 126.96,정읍 35.57 126.86,완주 35.90 127.16,남원 35.42 127.39,대구 35.87 128.60,포항 36.02 129.34,경주 35.86 129.22,구미 36.12 128.34,경산 35.83 128.74,영천 35.97 128.94,김천 36.14 128.11,안동 36.57 128.73,칠곡 35.99 128.40,왜관 35.99 128.40,영주 36.81 128.62,상주 36.41 128.16,부산 35.18 129.08,울산 35.54 129.31,창원 35.23 128.68,마산 35.21 128.57,진해 35.15 128.66,김해 35.23 128.89,양산 35.34 129.04,진주 35.18 128.11,거제 34.88 128.62,통영 34.85 128.43,사천 35.00 128.06,밀양 35.50 128.75,함안 35.27 128.41,창녕 35.54 128.49,제주 33.50 126.53,서귀포 33.25 126.56'.split(',').map(function(x){return x.split(' ')}).sort(function(a,b){return a[0].localeCompare(b[0],'ko')});
+  $('#wCard').hidden=!NA; $('#wGet').hidden=!!NA||!APK_READY||!/Android/.test(navigator.userAgent);
+  if(NA){
+    var cn=NA.city();
+    $('#wCity').innerHTML='<option value="">지역 고르기</option>'+CITY.map(function(c,i){return '<option value="'+i+'"'+(c[0]===cn?' selected':'')+'>'+c[0]+'</option>'}).join('');
+    $('#wCity').addEventListener('change',function(){var c=CITY[this.value]; if(this.value!==''&&c){NA.setCity(c[0],Number(c[1]),Number(c[2]));toast(c[0]+' 날씨를 보여줘요')}});
+    $('#wAdd').addEventListener('click',function(){
+      if($('#wCity').value===''){toast('날씨 지역을 먼저 골라 주세요');return}
+      toNative(); if(!NA.addWidget()) toast('홈 화면을 길게 눌러 위젯 → 근무표를 고르세요');
+    });
+    window.shiftImport=function(){var d=NA.takeImport(); if(d) try{importState(b64d(d))}catch(e){toast('옮길 내용을 읽을 수 없어요')}};
+  }
+  $('#wMove').addEventListener('click',function(){
+    location.href='intent://import?d='+b64e(JSON.stringify(S))+'#Intent;scheme=shiftapp;package=kr.shiftapp;end';
+  });
+
 
   /* ---------- 월 이동 ---------- */
   document.addEventListener('click',function(e){
@@ -1001,8 +1039,8 @@ details .card{box-shadow:none;border-radius:0}
   });
 
   try{if(layer()) history.replaceState(null,'')}catch(e){}
-  renderAll();
-  readImport();
+  renderAll(); toNative();
+  readImport(); if(window.shiftImport) shiftImport();
 
   /* 앱을 켜둔 채 날짜가 바뀌면 '오늘'을 새로 계산 */
   document.addEventListener('visibilitychange',function(){

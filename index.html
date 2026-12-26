@@ -229,6 +229,13 @@ details .card{box-shadow:none;border-radius:0}
 .themes span{display:flex;gap:5px;margin-bottom:8px}.themes i{width:24px;height:24px;border-radius:8px}
 .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .modes button{min-height:48px;border:2px solid var(--line);border-radius:14px;background:var(--surface);font-weight:700}
+
+#ruleUI .card h2{margin-bottom:2px} #ruleUI .hint{margin-bottom:12px}
+#ruleUI .wchip{min-width:58px;padding:6px 6px 8px} #ruleUI .wchip .dow{font-size:19px}
+#ruleUI .sq{width:58px;height:62px;border-radius:14px;font-size:22px}
+.seven{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.seven .tog{min-width:0;min-height:50px;font-size:17px;padding:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two .tog{min-height:52px}
+.cand[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 </style>
 </head>
 <body>
@@ -255,13 +262,8 @@ details .card{box-shadow:none;border-radius:0}
     <div class="card">
       <h2>지금 내 근무</h2>
       <ul class="say" id="say"></ul>
-      <button class="btn primary wide" id="openWiz">달력이 실제와 달라요</button>
-      <button class="btn wide" id="openRule">근무 방식 바꾸기</button>
+      <button class="btn primary wide" id="openRule" style="min-height:54px;font-size:17px">근무·휴무 설정하기</button>
     </div>
-    <details class="card" id="d-rules"><summary>휴무 패턴 만들기</summary>
-      <p class="hint" style="margin-top:8px">누르면 바로 근무표에 적용돼요.</p>
-      <div id="ruleUI"></div>
-    </details>
     <div class="card">
       <h2>화면 색</h2>
       <div class="themes" id="themes"></div>
@@ -382,6 +384,12 @@ details .card{box-shadow:none;border-radius:0}
     </div>
     </details>
     </details>
+  </main>
+  <main id="p-rule" hidden>
+    <div class="top"><button class="icon" id="closeRule" aria-label="뒤로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span style="font-size:20px;font-weight:700">근무·휴무 설정</span></div>
+    <p class="hint" style="padding:0 6px">누르면 바로 적용돼요.</p>
+    <div id="ruleUI"></div>
+    <button class="btn primary wide" id="ruleDone" style="min-height:56px;font-size:18px;margin-top:0">근무표 보기</button>
   </main>
 </div>
 
@@ -549,23 +557,25 @@ details .card{box-shadow:none;border-radius:0}
   /* ---------- 탭 ---------- */
   /* 폰의 뒤로 가기로 창과 설정이 닫히게 한다 */
   function show(l){
-    $('#p-home').hidden=l==='set'; $('#p-set').hidden=l!=='set'; $('#sheet').hidden=l!=='sheet';
-    wizOpen=l==='wiz'; if(!wizOpen){draft=null;step=0} renderWiz();
+    $('#p-home').hidden=l==='set'||l==='rule'; $('#p-set').hidden=l!=='set'; $('#p-rule').hidden=l!=='rule'; $('#sheet').hidden=l!=='sheet';
     if(l!=='sheet') flushMemo();
   }
   function layer(){return (history.state&&history.state.l)||''}
   function openLayer(l){try{if(layer()&&layer()!==l) history.replaceState({l:l},''); else if(!layer()) history.pushState({l:l},'')}catch(e){} show(l); if(l!=='sheet') window.scrollTo(0,0)}
   function closeLayer(){if(layer()) history.back(); show('')}
   window.addEventListener('popstate',function(){show(layer())});
+  $('#closeRule').addEventListener('click',function(){openLayer('set')});
+  $('#ruleDone').addEventListener('click',function(){vy=now.getFullYear();vm=now.getMonth();renderLight();closeLayer();window.scrollTo(0,0)});
   $('#openSet').addEventListener('click',function(){openLayer('set')});
   $('#closeSet').addEventListener('click',closeLayer);
   function gotoTab(k){
     if(k==='view'){closeLayer();window.scrollTo(0,0);return}
+    if(k==='rules'){openLayer('rule');return}
     openLayer('set'); $('#d-more').open=true; var d=$('#d-'+k); d.open=true; d.scrollIntoView();
   }
 
   /* ---------- 근무 맞추기: 이번 주 근무와 쉬는 요일만 고른다 ---------- */
-  var wizOpen=false, wizA=null, wizD=null, draft=null, step=0, own=false, wizAll=false;
+  var wizA=null, wizD=null;
   function names(a){return a.map(function(id){return esc(sh(id).name)}).join(' → ')}
   function daysTxt(a){return a.map(function(d){return DOW[d]}).join(' → ')}
   function fixSort(a){return WORKORDER.filter(function(d){return a.indexOf(d)>=0})}
@@ -580,102 +590,59 @@ details .card{box-shadow:none;border-radius:0}
     }
     $('#say').innerHTML=h;
   }
-  /* 근무 방식: 한 화면에 질문 하나. 끝까지 마치기 전에는 저장하지 않는다 */
-  function choices(){
-    var w=S.shifts.filter(function(s){return !s.off}).map(function(s){return s.id}), a=ruleDefaults().A, o=[];
-    if(a[0]!==a[1]){o.push(['한 주씩 번갈아',[a[0],a[1]]]);o.push(['두 주씩 번갈아',[a[0],a[0],a[1],a[1]]])}
-    if(w.length>2) o.push([w.length+'가지를 한 주씩',w]);
-    w.forEach(function(x){o.push(['늘 '+sh(x).name+'만',[x]])});
-    return o;
+  /* 이번 주가 (근무 a, 쉬는 요일 d)일 때 이어질 수 있는 순서를 모두 찾는다.
+     근무 순서와 휴무 순서가 맞물리는 위치(sft)는 회사마다 달라서 어긋난 경우까지 본다 */
+  function cands(r,a,d){
+    var out=[], seen={}, cur=mod(r.sft||0,r.A.length), order=[cur], i;
+    for(i=0;i<r.A.length;i++) if(i!==cur) order.push(i);
+    order.forEach(function(sf){
+      var c=calcRules(Object.assign({},r,{sft:sf})); if(c.err) return;
+      c.rows.forEach(function(w){
+        if(w.s.id!==a||(r.R.length&&w.od!==d)) return;
+        var k=seqKey(c,w.k); if(seen[k]) return; seen[k]=1; out.push({wk:w.k,sf:sf,c:c,key:k});
+      });
+    });
+    return out;
   }
-  function renderStep(){
-    var r=draft, last=r.R.length?4:3, h='<p class="prog">질문 '+step+' / '+last+'</p>', q=step;
-    function pk(attr,on,txt){return '<button class="pick" '+attr+' aria-pressed="'+on+'">'+txt+'</button>'}
-    if(q===1){
-      var hit=false;
-      h+='<h2>근무가 어떻게 바뀌나요?</h2><div style="margin-top:12px">'+choices().map(function(c,i){var on=!own&&!hit&&c[1].join()===r.A.join(); if(on) hit=true; return pk('data-q1="'+i+'"',on,'<span>'+esc(c[0])+'<small class="hint" style="display:block;margin:0;font-weight:400">'+names(c[1])+'</small></span>')}).join('')+pk('data-own',!hit,'다른 순서예요')+'</div>';
-      if(!hit) h+='<p class="hint">첫째 주부터 순서대로 누르세요.</p><div class="seq">'+(r.A.length?names(r.A):'아래에서 골라 주세요')+'</div><div class="big">'+S.shifts.filter(function(s){return !s.off}).map(function(s){return '<button data-addA="'+s.id+'">'+esc(s.name)+'</button>'}).join('')+'</div><button class="btn wide" data-undoA>하나 지우기</button>';
-    } else if(q===2){
-      h+='<h2>매주 꼭 쉬는 요일은?</h2><p class="hint">여러 개 골라도 되고, 없으면 그냥 다음을 누르세요.</p><div class="big" style="grid-template-columns:repeat(4,1fr)">'+WORKORDER.map(function(d){return '<button data-q2="'+d+'" aria-pressed="'+(r.fixed.indexOf(d)>=0)+'">'+DOW[d]+'</button>'}).join('')+'</div>';
-    } else if(q===3){
-      h+='<h2>주마다 요일이 바뀌는 휴무가 있나요?</h2><p class="hint">이번 주는 월요일, 다음 주는 화요일처럼 바뀌는 휴무예요.</p>'+pk('data-q3="0"',!r.rot,'없어요')+pk('data-q3="1"',r.rot,'있어요');
-      if(r.rot) h+='<p class="hint">쉬는 요일을 순서대로 누르세요. 같은 요일이 이어지면 여러 번 누르세요. 끝나면 처음부터 반복돼요.</p><div class="seq">'+(r.R.length?daysTxt(r.R):'아래에서 골라 주세요')+'</div><div class="big" style="grid-template-columns:repeat(4,1fr)">'+WORKORDER.filter(function(d){return r.fixed.indexOf(d)<0}).map(function(d){return '<button data-addR="'+d+'">'+DOW[d]+'</button>'}).join('')+'</div><div class="row" style="margin-top:8px"><button class="btn" data-undoR>하나 지우기</button><button class="btn" data-clrR>모두 지우기</button></div>';
-    } else {
-      h+='<h2>가끔 앞 주와 같은 요일에 또 쉬나요?</h2><p class="hint">몇 주에 한 번씩 순서가 한 주 멈추는 경우예요. 잘 모르겠으면 \'아니요\'를 고르세요.</p>'+pk('data-q4="0"',!r.hold,'아니요')+pk('data-q4="1"',!!r.hold,'네, 가끔 멈춰요');
-      if(r.hold) h+='<div class="cnt"><button data-h="-1" aria-label="줄이기">−</button><span>'+r.hold+'주마다 한 번</span><button data-h="1" aria-label="늘리기">＋</button></div>';
-    }
-    var c=q===last&&r.A.length?calcRules(r):{};
-    if(c.err) h+='<p class="err">반복이 너무 길어져요(3년 초과). 쉬는 요일 순서나 멈추는 주 수를 확인해 주세요.</p>';
-    h+='<div class="foot"><button class="btn" data-prev>'+(q===1?'취소':'이전')+'</button><button class="btn primary" data-next>'+(q===last?'다 됐어요':'다음')+'</button></div>';
-    $('#wiz').innerHTML=h;
+  function seqKey(c,k){var s='',i,x; for(i=0;i<c.weeks;i++){x=c.rows[(k+i)%c.weeks]; s+=x.s.id+x.od+'|'} return s}
+  function weeksHtml(c,k){
+    var l='',i,x,mon=mondayN(todayN);
+    for(i=0;i<4;i++){x=c.rows[(k+i)%c.weeks]; l+='<span class="l"><i>'+(i===0?'이번 주':i===1?'다음 주':fmtR(mon+7*i)+' 주')+'</i>'+pill(x.s)+(x.od<0?'':'<b>'+DOW[x.od]+'요일 휴무</b>')+'</span>'}
+    return l;
   }
-  function startRule(){
-    draft=JSON.parse(JSON.stringify(S.rules)); draft.rot=draft.R.length>0; own=false;
-    var d=draft; openLayer('wiz'); draft=d; step=1; renderWiz();
+  function pickHtml(r,a,d){
+    var ids=r.A.filter(function(x,i,y){return y.indexOf(x)===i}), h='';
+    if(ids.length>1) h+='<h3>이번 주 근무</h3><div class="big">'+ids.map(function(x){return '<button data-wa="'+x+'" aria-pressed="'+(a===x)+'">'+esc(sh(x).name)+'</button>'}).join('')+'</div>';
+    if(r.R.length) h+='<h3>이번 주 쉬는 요일'+(r.fixed.length?' <span class="hint">('+fixSort(r.fixed).map(function(x){return DOW[x]}).join('·')+' 말고)</span>':'')+'</h3><div class="big" style="grid-template-columns:repeat(4,1fr)">'+WORKORDER.filter(function(x){return r.R.indexOf(x)>=0}).map(function(x){return '<button data-wd="'+x+'" aria-pressed="'+(d===x)+'">'+DOW[x]+'</button>'}).join('')+'</div>';
+    return h;
   }
-  function stepClick(b){
-    var r=draft, D=b.dataset, has=function(x){return b.hasAttribute(x)};
-    if(D.q1!==undefined){r.A=choices()[D.q1][1].slice();own=false}
-    else if(has('data-own')){own=true;r.A=[]}
-    else if(has('data-addA')){if(r.A.length<12) r.A.push(b.getAttribute('data-addA')); own=true}
-    else if(has('data-undoA')){r.A.pop();own=true}
-    else if(D.q2!==undefined){var d=Number(D.q2),i=r.fixed.indexOf(d); if(i>=0) r.fixed.splice(i,1); else r.fixed.push(d); r.R=r.R.filter(function(x){return r.fixed.indexOf(x)<0})}
-    else if(D.q3!==undefined){r.rot=D.q3==='1'; if(!r.rot){r.R=[];r.hold=0}}
-    else if(has('data-addR')){if(r.R.length<16) r.R.push(Number(b.getAttribute('data-addR'))); else toast('최대 16개예요')}
-    else if(has('data-undoR')) r.R.pop();
-    else if(has('data-clrR')) r.R=[];
-    else if(D.q4!==undefined) r.hold=D.q4==='1'?(r.hold||5):0;
-    else if(D.h!==undefined) r.hold=Math.max(2,Math.min(20,r.hold+Number(D.h)));
-    else if(has('data-prev')){if(step===1){closeLayer();return} step--; window.scrollTo(0,0)}
-    else if(has('data-next')){
-      if(step===1&&!r.A.length){toast('근무를 하나 이상 골라 주세요');return}
-      if(step===3&&r.rot&&!r.R.length){toast('쉬는 요일을 골라 주세요');return}
-      if(step===3&&!r.R.length) r.hold=0;
-      if(step===(r.R.length?4:3)){if(calcRules(r).err){renderStep();return} step=0;r.sft=0;wizA=null;wizD=null} else step++;
-      window.scrollTo(0,0);
-    }
-    renderWiz();
-  }
+  function candHtml(m,key){return m.map(function(w){return '<button class="cand" data-wk="'+w.wk+'" data-sf="'+w.sf+'" aria-pressed="'+(w.key===key)+'">'+weeksHtml(w.c,w.wk)+'</button>'}).join('')}
+  function setWeek(wk,sf){S.rules.wk=wk; S.rules.sft=sf; applyRules()}
+
+  /* 처음 한 번만 나오는 화면 */
   function renderWiz(){
-    renderSay(); var on=wizOpen||!S.setup; $('#wiz').hidden=!on; $('#homeBody').hidden=on;
+    renderSay(); var on=!S.setup, r=S.rules; $('#wiz').hidden=!on; $('#homeBody').hidden=on;
     document.querySelectorAll('#p-home [data-nav]').forEach(function(b){b.style.visibility=on?'hidden':''});
     if(!on) return;
-    if(draft&&step){renderStep();return}
-    var RU=draft||S.rules, c=calcRules(RU), mon=mondayN(todayN), h='<h2>이번 주 근무를 골라 주세요</h2><p class="hint">'+fmtR(mon)+'(월) ~ '+fmtR(mon+6)+'(일) 기준이에요. 나머지는 자동으로 채워요.</p>';
-    if(c.err){$('#wiz').innerHTML=h+'<p class="err">'+esc(c.err)+'</p><button class="btn wide" data-wrule>회사 근무 방식 고치기</button>';return}
-    var ids=RU.A.filter(function(x,i,a){return a.indexOf(x)===i});
-    if(ids.indexOf(wizA)<0) wizA=ids.length===1?ids[0]:null;
-    var rot=RU.R.length>0, days=WORKORDER.filter(function(d){return RU.R.indexOf(d)>=0});
-    /* 규칙의 근무 순서와 휴무 순서가 맞물리는 위치는 회사마다 다르므로, 어긋난 경우까지 모두 후보로 만든다 */
-    function rows(a,d,sf){return calcRules(Object.assign({},RU,{sft:sf})).rows.filter(function(w){w.sf=sf;return w.s.id===a&&(!rot||w.od===d)})}
-    h+='<h3>이번 주는?</h3><div class="big">'+ids.map(function(x){return '<button data-wa="'+x+'" aria-pressed="'+(wizA===x)+'">'+esc(sh(x).name)+'</button>'}).join('')+'</div>';
-    if(rot) h+='<h3>이번 주 쉬는 요일은?'+(RU.fixed.length?' <span class="hint">('+RU.fixed.map(function(d){return DOW[d]}).join('·')+' 말고)</span>':'')+'</h3><div class="big" style="grid-template-columns:repeat(4,1fr)">'+days.map(function(d){return '<button data-wd="'+d+'" aria-pressed="'+(wizD===d)+'"'+'>'+DOW[d]+'</button>'}).join('')+'</div>';
-    if(wizA&&(!rot||wizD!==null)){
-      var seen={}, cur=RU.sft||0, uniq=function(w){var k='',q=calcRules(Object.assign({},RU,{sft:w.sf})).rows; w.q=q; for(var i=0;i<c.weeks;i++){var x=q[(w.k+i)%c.weeks];k+=x.s.id+x.od+'|'} if(seen[k]) return false; return seen[k]=1};
-      var m=rows(wizA,wizD,cur).filter(uniq), more=[];
-      for(var sf=0;sf<RU.A.length;sf++) if(sf!==cur) more=more.concat(rows(wizA,wizD,sf).filter(uniq));
-      var hid=m.length>0&&more.length>0&&!wizAll; if(!hid) m=m.concat(more);
-      h+='<h3>'+(m.length>1?'앞으로 어느 쪽인가요?':'이렇게 이어져요')+'</h3>'+m.map(function(w){
-        var l='',i; for(i=0;i<4;i++){var x=w.q[(w.k+i)%c.weeks]; l+='<span class="l"><i>'+(i===0?'이번 주':i===1?'다음 주':fmtR(mon+7*i)+' 주')+'</i>'+pill(x.s)+(x.od<0?'':'<b>'+DOW[x.od]+'요일 휴무</b>')+'</span>'}
-        return '<button class="cand" data-wk="'+w.k+'" data-sf="'+w.sf+'">'+l+(m.length>1?'':'<span class="btn primary" style="display:flex;align-items:center;justify-content:center;margin-top:8px">맞아요</span>')+'</button>'}).join('')+(hid?'<button class="btn wide" data-wall>여기에 없어요, 더 보기</button>':'');
+    var mon=mondayN(todayN), h='<h2>이번 주 근무를 골라 주세요</h2><p class="hint">'+fmtR(mon)+'(월) ~ '+fmtR(mon+6)+'(일) 기준이에요. 나머지는 자동으로 채워요.</p>', c=calcRules(r);
+    if(c.err) h+='<p class="err">'+esc(c.err)+'</p>';
+    else {
+      if(r.A.indexOf(wizA)<0) wizA=r.A.every(function(x){return x===r.A[0]})?r.A[0]:null;
+      if(r.R.indexOf(wizD)<0) wizD=null;
+      h+=pickHtml(r,wizA,wizD);
+      if(wizA&&(!r.R.length||wizD!==null)){var m=cands(r,wizA,wizD); h+='<h3>'+(m.length>1?'맞는 것을 누르세요':'맞으면 누르세요')+'</h3>'+candHtml(m,null)}
     }
-    if(S.setup&&!draft&&!isRule()) h+='<p class="hint">지금 쓰는 직접 입력한 패턴은 지워져요.</p>';
-    h+='<button class="btn wide" data-wrule>'+(draft?'이전 질문으로':'근무 방식이 달라요')+'</button>'+(S.setup?'<button class="btn wide" data-wx>취소</button>':'');
-    $('#wiz').innerHTML=h;
+    $('#wiz').innerHTML=h+'<button class="btn wide" data-wrule>근무 방식이 달라요</button>';
   }
   $('#wiz').addEventListener('click',function(e){
     var b=e.target.closest('button'); if(!b) return;
-    if(draft&&step){stepClick(b);return}
-    if(b.dataset.wa!==undefined){wizA=b.dataset.wa;wizAll=false}
-    else if(b.dataset.wd!==undefined){wizD=Number(b.dataset.wd);wizAll=false}
-    else if(b.hasAttribute('data-wall')) wizAll=true;
-    else if(b.hasAttribute('data-wrule')){if(draft){step=draft.R.length?4:3;renderWiz();window.scrollTo(0,0)} else startRule();return}
-    else if(b.hasAttribute('data-wx')){closeLayer();return}
-    else if(b.dataset.wk!==undefined){if(draft){delete draft.rot;S.rules=draft} S.rules.wk=Number(b.dataset.wk);S.rules.sft=Number(b.dataset.sf);wizAll=false;vy=now.getFullYear();vm=now.getMonth();applyRules();closeLayer();window.scrollTo(0,0);toast('근무표를 맞췄어요');return}
+    if(b.dataset.wa!==undefined) wizA=b.dataset.wa;
+    else if(b.dataset.wd!==undefined) wizD=Number(b.dataset.wd);
+    else if(b.hasAttribute('data-wrule')){openLayer('rule');return}
+    else if(b.dataset.wk!==undefined){setWeek(Number(b.dataset.wk),Number(b.dataset.sf));window.scrollTo(0,0);toast('근무표를 맞췄어요');return}
     renderWiz();
   });
-  $('#openWiz').addEventListener('click',function(){wizA=null;wizD=null;openLayer('wiz')});
-  $('#openRule').addEventListener('click',startRule);
+  $('#openRule').addEventListener('click',function(){openLayer('rule')});
 
   /* ---------- 백업 ---------- */
   $('#bkSave').addEventListener('click',function(){
@@ -802,6 +769,8 @@ details .card{box-shadow:none;border-radius:0}
     r.R=(Array.isArray(r.R)?r.R:[]).filter(function(x){return x>=0&&x<=6});
     r.hold=r.hold>=2?r.hold:0; r.wk=r.wk>=0?r.wk:0;
     S.rules=r;
+    /* 저장한 뒤 몇 주가 지났어도 '이번 주'가 순서의 몇 번째인지 달력에서 다시 구한다 */
+    if(S.setup&&isRule()) r.wk=mod((mondayN(todayN)-S.anchor)/7,S.pattern.length/7);
   }
   function calcRules(r){
     var offS=S.shifts.filter(function(s){return s.off})[0];
@@ -822,25 +791,36 @@ details .card{box-shadow:none;border-radius:0}
     normRules();
     c=c||calcRules(S.rules);
     var r=S.rules, h='', mon=mondayN(todayN);
-    h+='<div class="step"><h3>① 주마다 근무가 어떻게 바뀌나요?</h3><p class="hint">1주차부터 순서대로 칸을 만들고, 칸을 누르면 근무가 바뀌어요. 한 주 주간, 한 주 야간이면 2칸이에요.</p><div class="chips">';
-    r.A.forEach(function(id,i){h+='<button class="wchip" data-a="'+i+'" aria-label="'+(i+1)+'주차 '+esc(sh(id).name)+', 누르면 변경"><small>'+(i+1)+'주차</small>'+pill(sh(id))+'</button>'});
-    h+='<button class="sq" data-aadd aria-label="주차 칸 추가">＋</button><button class="sq" data-adel aria-label="마지막 주차 칸 삭제">－</button></div></div>';
-    h+='<div class="step"><h3>② 매주 항상 쉬는 요일</h3><p class="hint">눌러서 켜고 꺼요. 없으면 모두 꺼두세요.</p><div class="chips">';
-    WORKORDER.forEach(function(d){h+='<button class="tog" data-fx="'+d+'" aria-pressed="'+(r.fixed.indexOf(d)>=0)+'">'+DOW[d]+'</button>'});
-    h+='</div></div>';
-    h+='<div class="step"><h3>③ 주마다 바뀌는 쉬는 요일</h3><p class="hint">한 주에 하루씩 번갈아 쉬는 경우만 입력해요. 1주차에 쉬는 요일부터 순서대로 칸을 만들고, 칸을 누르면 요일이 바뀌어요. 매주 같은 요일만 쉬면 ②만 쓰세요.</p><div class="chips">';
-    r.R.forEach(function(d,i){h+='<button class="wchip" data-r="'+i+'" aria-label="'+(i+1)+'번째 주 쉬는 요일 '+DOW[d]+', 누르면 변경"><small>'+(i+1)+'번째</small><span class="dow">'+DOW[d]+'</span></button>'});
-    h+='<button class="sq" data-radd aria-label="쉬는 요일 칸 추가">＋</button><button class="sq" data-rdel aria-label="마지막 칸 삭제">－</button></div></div>';
-    h+='<div class="step"><h3>④ 쉬는 요일을 한 주 멈추는 경우</h3><div class="field" style="margin-top:4px"><input type="number" id="ruleHold" min="2" max="20" inputmode="numeric" value="'+(r.hold||'')+'" aria-label="멈춤 주기" placeholder="없음"><label for="ruleHold">주마다 한 번, 앞 주와 같은 요일에 또 쉬어요</label></div><p class="hint">비우면 없어요. 5로 두면 5번째, 10번째 주는 앞 주와 같은 요일에 쉬어요.</p></div>';
-    h+='<div class="step"><h3>⑤ 이번 주('+fmtR(mon)+' ~ '+fmtR(mon+6)+')는 어느 줄인가요?</h3>';
-    if(c.err){ h+='<p class="err">'+esc(c.err)+'</p>'; }
-    else {
-      h+='<p class="hint"><b>전체 '+c.weeks+'주('+c.weeks*7+'일)마다 반복돼요.</b> 이번 주와 근무, 쉬는 요일이 같은 줄을 누르세요. 같은 줄이 여러 개면 반복 주인지 확인하세요.</p><div class="wlist">';
-      c.rows.forEach(function(w){h+='<button class="wrow" data-wk="'+w.k+'" aria-pressed="'+(r.wk===w.k)+'"><b>'+(w.k+1)+'주차</b>'+pill(w.s)+'<span>쉬는 요일 '+(w.od<0?'없음':DOW[w.od])+'</span>'+(w.hold?'<span class="tag">반복 주</span>':'')+'</button>'});
-      h+='</div>';
+    function sec(t,p,b){h+='<div class="card"><h2>'+t+'</h2>'+(p?'<p class="hint">'+p+'</p>':'')+b+'</div>'}
+    function tog(at,on,x){return '<button class="tog" '+at+' aria-pressed="'+on+'">'+x+'</button>'}
+    if(S.setup&&!c.err&&!isRule()) h+='<div class="card"><b>지금은 직접 입력한 패턴을 쓰고 있어요.</b><p class="hint" style="margin:4px 0 0">아래에서 무엇이든 누르면 이 설정으로 바뀌어요.</p></div>';
+    sec('주간·야간 순서','한 칸이 한 주예요. 칸을 누르면 근무가 바뀌어요.','<div class="chips">'+r.A.map(function(id,i){return '<button class="wchip" data-a="'+i+'" aria-label="'+(i+1)+'주차 '+esc(sh(id).name)+', 누르면 변경"><small>'+(i+1)+'주차</small>'+pill(sh(id))+'</button>'}).join('')+'<button class="sq" data-aadd aria-label="주 추가">＋</button><button class="sq" data-adel aria-label="마지막 주 빼기">－</button></div>');
+    sec('매주 쉬는 요일','','<div class="seven" style="margin-top:12px">'+WORKORDER.map(function(d){return tog('data-fx="'+d+'"',r.fixed.indexOf(d)>=0,DOW[d])}).join('')+'</div>');
+    var b='<div class="chips">'+r.R.map(function(d,i){return '<button class="wchip" data-r="'+i+'" aria-label="'+(i+1)+'번째 주 쉬는 요일 '+DOW[d]+', 누르면 변경"><small>'+(i+1)+'번째</small><span class="dow">'+DOW[d]+'</span></button>'}).join('')+'<button class="sq" data-radd aria-label="칸 추가">＋</button><button class="sq" data-rdel aria-label="마지막 칸 빼기">－</button></div>';
+    if(r.R.length){
+      b+='<h3 style="font-size:16px;margin:18px 0 8px">가끔 앞 주와 같은 요일에 또 쉬나요?</h3><div class="two">'+tog('data-hold="0"',!r.hold,'아니요')+tog('data-hold="1"',!!r.hold,'네')+'</div>';
+      if(r.hold) b+='<div class="cnt"><button data-h="-1" aria-label="줄이기">−</button><span>'+r.hold+'주마다 한 번</span><button data-h="1" aria-label="늘리기">＋</button></div>';
     }
-    h+='</div>';
+    sec('주마다 바뀌는 쉬는 요일','한 칸이 한 주예요. 칸을 누르면 요일이 바뀌고, 끝나면 처음부터 반복돼요. 없으면 칸을 모두 빼세요.',b);
+    if(c.err) sec('이번 주 맞추기','','<p class="err">'+esc(c.err)+'</p>');
+    else {
+      var w=c.rows[r.wk]||c.rows[0], known=S.setup&&isRule(), m=cands(r,w.s.id,w.od), key=known?seqKey(c,w.k):null;
+      sec('이번 주 맞추기',fmtR(mon)+'(월) ~ '+fmtR(mon+6)+'(일)에 맞게 골라 주세요.',pickHtml(r,w.s.id,w.od)+'<h3 style="font-size:16px;margin:18px 0 8px">'+(m.length>1?'앞으로 어느 쪽인가요?':'앞으로 이렇게 돼요')+'</h3>'+candHtml(m,key));
+    }
     $('#ruleUI').innerHTML=h;
+  }
+  /* 방식을 고쳐도 이번 주 근무와 쉬는 요일은 되도록 그대로 둔다 */
+  function editRule(fn){
+    normRules();
+    var r=S.rules, c=calcRules(r), cur=c.err?null:c.rows[r.wk];
+    if(fn(r)===false) return;
+    if(!r.R.length) r.hold=0;
+    r.sft=mod(r.sft||0,r.A.length); c=calcRules(r);
+    if(!c.err&&cur){
+      var w=c.rows[r.wk];
+      if(!w||w.s.id!==cur.s.id||(r.R.length&&w.od!==cur.od)){var m=cands(r,cur.s.id,cur.od); if(m.length){r.wk=m[0].wk;r.sft=m[0].sf}}
+    }
+    applyRules(true);
   }
   function applyRules(keep){
     var c=calcRules(S.rules);
@@ -851,33 +831,26 @@ details .card{box-shadow:none;border-radius:0}
   }
   $('#ruleUI').addEventListener('click',function(e){
     var b=e.target.closest('button'); if(!b) return;
-    normRules();
-    var r=S.rules, work=S.shifts.filter(function(s){return !s.off}), i;
-    if(!work.length) work=S.shifts;
-    if(b.dataset.a!==undefined){
-      i=Number(b.dataset.a); var k=work.findIndex(function(s){return s.id===r.A[i]});
-      r.A[i]=work[(k+1)%work.length].id;
-    } else if(b.hasAttribute('data-aadd')){
-      if(r.A.length>=12){toast('최대 12칸이에요');return} r.A.push(r.A[r.A.length-1]);
-    } else if(b.hasAttribute('data-adel')){
-      if(r.A.length<=1){toast('최소 1칸이 필요해요');return} r.A.pop();
-    } else if(b.dataset.fx!==undefined){
-      var d=Number(b.dataset.fx), ix=r.fixed.indexOf(d); if(ix>=0) r.fixed.splice(ix,1); else r.fixed.push(d);
-    } else if(b.dataset.r!==undefined){
-      i=Number(b.dataset.r); r.R[i]=WORKORDER[(WORKORDER.indexOf(r.R[i])+1)%7];
-    } else if(b.hasAttribute('data-radd')){
-      if(r.R.length>=16){toast('최대 16칸이에요');return}
-      r.R.push(r.R.length?WORKORDER[(WORKORDER.indexOf(r.R[r.R.length-1])+1)%7]:1);
-    } else if(b.hasAttribute('data-rdel')){
-      r.R.pop();
-    } else if(b.dataset.wk!==undefined){
-      r.wk=Number(b.dataset.wk);
-    } else return;
-    applyRules(b.dataset.wk===undefined);
-  });
-  $('#ruleUI').addEventListener('change',function(e){
-    if(e.target.id!=='ruleHold') return;
-    normRules(); var v=parseInt(e.target.value,10); S.rules.hold=v>=2?v:0; applyRules(true);
+    var D=b.dataset, has=function(x){return b.hasAttribute(x)};
+    if(D.wk!==undefined){setWeek(Number(D.wk),Number(D.sf));toast('이번 주에 맞췄어요');return}
+    if(D.wa!==undefined||D.wd!==undefined){
+      normRules(); var r0=S.rules, w=calcRules(r0).rows[r0.wk]||{}, m=cands(r0,D.wa!==undefined?D.wa:w.s.id,D.wd!==undefined?Number(D.wd):w.od);
+      if(m.length) setWeek(m[0].wk,m[0].sf); return;
+    }
+    editRule(function(r){
+      var work=S.shifts.filter(function(s){return !s.off}), i, k;
+      if(!work.length) work=S.shifts;
+      if(D.a!==undefined){i=Number(D.a);k=work.findIndex(function(s){return s.id===r.A[i]});r.A[i]=work[(k+1)%work.length].id}
+      else if(has('data-aadd')){if(r.A.length>=12){toast('최대 12칸이에요');return false} r.A.push(r.A[r.A.length-1])}
+      else if(has('data-adel')){if(r.A.length<=1){toast('최소 1칸이 필요해요');return false} r.A.pop()}
+      else if(D.fx!==undefined){k=Number(D.fx);i=r.fixed.indexOf(k);if(i>=0) r.fixed.splice(i,1); else r.fixed.push(k)}
+      else if(D.r!==undefined){i=Number(D.r);r.R[i]=WORKORDER[(WORKORDER.indexOf(r.R[i])+1)%7]}
+      else if(has('data-radd')){if(r.R.length>=16){toast('최대 16칸이에요');return false} r.R.push(r.R.length?WORKORDER[(WORKORDER.indexOf(r.R[r.R.length-1])+1)%7]:1)}
+      else if(has('data-rdel')){if(!r.R.length) return false; r.R.pop()}
+      else if(D.hold!==undefined) r.hold=D.hold==='1'?(r.hold||5):0;
+      else if(D.h!==undefined) r.hold=Math.max(2,Math.min(20,r.hold+Number(D.h)));
+      else return false;
+    });
   });
 
   /* ---------- 규칙 공유 링크 (규칙만 담고, 내 위치와 예외는 담지 않음) ---------- */
@@ -1022,7 +995,7 @@ details .card{box-shadow:none;border-radius:0}
     var hadMissing=found.missing>0;
     S.pattern=found.pattern.slice(); S.anchor=found.anchor;
     (found.mism||[]).forEach(function(n){S.overrides[n]=S.marks[n]});
-    S.marks={}; S.setup=true; wizOpen=false; found=null;
+    S.marks={}; S.setup=true; found=null;
     $('#result').hidden=true; vy=now.getFullYear(); vm=now.getMonth();
     save(); renderAll(); gotoTab(hadMissing?'pattern':'view'); toast(hadMissing?'빈 칸을 확인해 고쳐주세요':'근무표를 만들었어요');
   });

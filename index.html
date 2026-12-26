@@ -490,7 +490,7 @@ details .card{border:0;padding:12px 0 0;margin:0}
   }
 
   /* ---------- 근무 맞추기: 이번 주 근무와 쉬는 요일만 고른다 ---------- */
-  var wizOpen=false, wizA=null, wizD=null, draft=null, step=0, own=false;
+  var wizOpen=false, wizA=null, wizD=null, draft=null, step=0, own=false, wizAll=false;
   function names(a){return a.map(function(id){return esc(sh(id).name)}).join(' → ')}
   function daysTxt(a){return a.map(function(d){return DOW[d]}).join(' → ')}
   function fixSort(a){return WORKORDER.filter(function(d){return a.indexOf(d)>=0})}
@@ -556,7 +556,7 @@ details .card{border:0;padding:12px 0 0;margin:0}
       if(step===1&&!r.A.length){toast('근무를 하나 이상 골라 주세요');return}
       if(step===3&&r.rot&&!r.R.length){toast('쉬는 요일을 골라 주세요');return}
       if(step===3&&!r.R.length) r.hold=0;
-      if(step===(r.R.length?4:3)){if(calcRules(r).err){renderStep();return} step=0;wizA=null;wizD=null} else step++;
+      if(step===(r.R.length?4:3)){if(calcRules(r).err){renderStep();return} step=0;r.sft=0;wizA=null;wizD=null} else step++;
       window.scrollTo(0,0);
     }
     renderWiz();
@@ -571,15 +571,18 @@ details .card{border:0;padding:12px 0 0;margin:0}
     var ids=RU.A.filter(function(x,i,a){return a.indexOf(x)===i});
     if(ids.indexOf(wizA)<0) wizA=ids.length===1?ids[0]:null;
     var rot=RU.R.length>0, days=WORKORDER.filter(function(d){return RU.R.indexOf(d)>=0});
-    function rows(a,d){return c.rows.filter(function(w){return w.s.id===a&&(!rot||w.od===d)})}
-    if(rot&&wizA&&wizD!==null&&!rows(wizA,wizD).length) wizD=null;
+    /* 규칙의 근무 순서와 휴무 순서가 맞물리는 위치는 회사마다 다르므로, 어긋난 경우까지 모두 후보로 만든다 */
+    function rows(a,d,sf){return calcRules(Object.assign({},RU,{sft:sf})).rows.filter(function(w){w.sf=sf;return w.s.id===a&&(!rot||w.od===d)})}
     h+='<h3>이번 주는?</h3><div class="big">'+ids.map(function(x){return '<button data-wa="'+x+'" aria-pressed="'+(wizA===x)+'">'+esc(sh(x).name)+'</button>'}).join('')+'</div>';
-    if(rot) h+='<h3>이번 주 쉬는 요일은?'+(RU.fixed.length?' <span class="hint">('+RU.fixed.map(function(d){return DOW[d]}).join('·')+' 말고)</span>':'')+'</h3><div class="big" style="grid-template-columns:repeat(4,1fr)">'+days.map(function(d){return '<button data-wd="'+d+'" aria-pressed="'+(wizD===d)+'"'+(wizA&&!rows(wizA,d).length?' disabled':'')+'>'+DOW[d]+'</button>'}).join('')+'</div>';
+    if(rot) h+='<h3>이번 주 쉬는 요일은?'+(RU.fixed.length?' <span class="hint">('+RU.fixed.map(function(d){return DOW[d]}).join('·')+' 말고)</span>':'')+'</h3><div class="big" style="grid-template-columns:repeat(4,1fr)">'+days.map(function(d){return '<button data-wd="'+d+'" aria-pressed="'+(wizD===d)+'"'+'>'+DOW[d]+'</button>'}).join('')+'</div>';
     if(wizA&&(!rot||wizD!==null)){
-      var seen={}, m=rows(wizA,wizD).filter(function(w){var k='';for(var i=0;i<c.weeks;i++){var x=c.rows[(w.k+i)%c.weeks];k+=x.s.id+x.od+'|'} if(seen[k]) return false; return seen[k]=1});
+      var seen={}, cur=RU.sft||0, uniq=function(w){var k='',q=calcRules(Object.assign({},RU,{sft:w.sf})).rows; w.q=q; for(var i=0;i<c.weeks;i++){var x=q[(w.k+i)%c.weeks];k+=x.s.id+x.od+'|'} if(seen[k]) return false; return seen[k]=1};
+      var m=rows(wizA,wizD,cur).filter(uniq), more=[];
+      for(var sf=0;sf<RU.A.length;sf++) if(sf!==cur) more=more.concat(rows(wizA,wizD,sf).filter(uniq));
+      var hid=m.length>0&&more.length>0&&!wizAll; if(!hid) m=m.concat(more);
       h+='<h3>'+(m.length>1?'앞으로 어느 쪽인가요?':'이렇게 이어져요')+'</h3>'+m.map(function(w){
-        var l='',i; for(i=0;i<4;i++){var x=c.rows[(w.k+i)%c.weeks]; l+='<span class="l"><i>'+(i===0?'이번 주':i===1?'다음 주':fmtR(mon+7*i)+' 주')+'</i>'+pill(x.s)+(x.od<0?'':'<b>'+DOW[x.od]+'요일 휴무</b>')+'</span>'}
-        return '<button class="cand" data-wk="'+w.k+'">'+l+(m.length>1?'':'<span class="btn primary" style="display:flex;align-items:center;justify-content:center;margin-top:8px">맞아요</span>')+'</button>'}).join('');
+        var l='',i; for(i=0;i<4;i++){var x=w.q[(w.k+i)%c.weeks]; l+='<span class="l"><i>'+(i===0?'이번 주':i===1?'다음 주':fmtR(mon+7*i)+' 주')+'</i>'+pill(x.s)+(x.od<0?'':'<b>'+DOW[x.od]+'요일 휴무</b>')+'</span>'}
+        return '<button class="cand" data-wk="'+w.k+'" data-sf="'+w.sf+'">'+l+(m.length>1?'':'<span class="btn primary" style="display:flex;align-items:center;justify-content:center;margin-top:8px">맞아요</span>')+'</button>'}).join('')+(hid?'<button class="btn wide" data-wall>여기에 없어요, 더 보기</button>':'');
     }
     if(S.setup&&!draft&&!isRule()) h+='<p class="hint">지금 쓰는 직접 입력한 패턴은 지워져요.</p>';
     h+='<button class="btn wide" data-wrule>'+(draft?'이전 질문으로':'근무 방식이 달라요')+'</button>'+(S.setup?'<button class="btn wide" data-wx>취소</button>':'');
@@ -588,11 +591,12 @@ details .card{border:0;padding:12px 0 0;margin:0}
   $('#wiz').addEventListener('click',function(e){
     var b=e.target.closest('button'); if(!b) return;
     if(draft&&step){stepClick(b);return}
-    if(b.dataset.wa!==undefined) wizA=b.dataset.wa;
-    else if(b.dataset.wd!==undefined) wizD=Number(b.dataset.wd);
+    if(b.dataset.wa!==undefined){wizA=b.dataset.wa;wizAll=false}
+    else if(b.dataset.wd!==undefined){wizD=Number(b.dataset.wd);wizAll=false}
+    else if(b.hasAttribute('data-wall')) wizAll=true;
     else if(b.hasAttribute('data-wrule')){if(draft){step=draft.R.length?4:3;renderWiz();window.scrollTo(0,0)} else startRule();return}
     else if(b.hasAttribute('data-wx')){closeLayer();return}
-    else if(b.dataset.wk!==undefined){if(draft){delete draft.rot;S.rules=draft} S.rules.wk=Number(b.dataset.wk);vy=now.getFullYear();vm=now.getMonth();applyRules();closeLayer();window.scrollTo(0,0);toast('근무표를 맞췄어요');return}
+    else if(b.dataset.wk!==undefined){if(draft){delete draft.rot;S.rules=draft} S.rules.wk=Number(b.dataset.wk);S.rules.sft=Number(b.dataset.sf);wizAll=false;vy=now.getFullYear();vm=now.getMonth();applyRules();closeLayer();window.scrollTo(0,0);toast('근무표를 맞췄어요');return}
     renderWiz();
   });
   $('#openWiz').addEventListener('click',function(){wizA=null;wizD=null;openLayer('wiz')});
@@ -733,7 +737,7 @@ details .card{border:0;padding:12px 0 0;margin:0}
     if(weeks*7>364) return {err:'전체 주기가 '+weeks+'주로 너무 길어요(최대 52주). 칸 수를 줄여주세요.'};
     var pat=[], rows=[];
     for(k=0;k<weeks;k++){
-      var pos=N?k-Math.floor((k+1)/N):k, od=Rl?R[pos%Rl]:-1, hold=!!(N&&((k+1)%N===0)), s=sh(A[k%A.length]);
+      var pos=N?k-Math.floor((k+1)/N):k, od=Rl?R[pos%Rl]:-1, hold=!!(N&&((k+1)%N===0)), s=sh(A[(k+(r.sft||0))%A.length]);
       rows.push({k:k,s:s,od:od,hold:hold});
       for(j=0;j<7;j++){var wd=(j+1)%7; pat.push((r.fixed.indexOf(wd)>=0||wd===od)?offS.id:s.id)}
     }

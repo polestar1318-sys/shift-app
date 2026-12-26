@@ -35,6 +35,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: 지난 판 받기 (덮어 설치 시험용)
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release download --pattern shift.apk --output old.apk
       - name: 가상 기기에서 시험
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -50,4 +53,4 @@ jobs:
         with: { name: shots, path: shots }
       - name: 내려받기 주소에 올리기
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "v${{ github.run_number }}" shift.apk --title "근무표 1.${{ github.run_number }}" --notes "갤럭시용 근무표 앱" --latest
+        run: gh release create "v${{ github.run_number }}" shift.apk --title "쉼표 1.${{ github.run_number }}" --notes "갤럭시용 근무 달력과 위젯" --latest

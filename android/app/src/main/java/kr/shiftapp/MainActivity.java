@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
                 v.postDelayed(() -> { if (!isDestroyed()) v.loadUrl(BASE); }, 4000);
             }
             @Override public void onPageFinished(WebView v, String url) {
-                if (failed && url.startsWith(BASE) && "교대 근무표".equals(v.getTitle())) { failed = false; v.clearHistory(); }
+                if (failed && url.startsWith(BASE) && "쉼표".equals(v.getTitle())) { failed = false; v.clearHistory(); }
             }
         });
         web.setWebChromeClient(new WebChromeClient() {

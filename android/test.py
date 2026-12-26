@@ -23,7 +23,9 @@ def tap(pat, wait=30):
 for _ in range(60):
     if '1 received' in adb('shell', 'ping', '-c', '1', '-W', '1', 'polestar1318-sys.github.io'): break
     time.sleep(1)
-print(adb('install', '-r', 'shift.apk'))
+print('지난 판:', adb('install', 'old.apk'))
+r = adb('install', '-r', 'shift.apk'); print('덮어 설치:', r)
+if 'Success' not in r: sys.exit(1)
 day = (datetime.datetime.strptime(adb('shell', 'date', '+%Y-%m-%d').strip(), '%Y-%m-%d') - datetime.datetime(1970, 1, 1)).days
 state = {'shifts': [{'id': 'a', 'name': '주간', 'short': '주', 'color': '#f5a30a', 'off': False}, {'id': 'c', 'name': '야간', 'short': '야', 'color': '#5468e0', 'off': False}, {'id': 'd', 'name': '휴무', 'short': '휴', 'color': '#ee5d62', 'off': True}],
          'pattern': ['c', 'c', 'd', 'a', 'a', 'd'], 'anchor': day, 'overrides': {}, 'marks': {}, 'notes': {}, 'setup': True, 'theme': 'sky', 'look': 'light'}

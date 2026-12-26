@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>교대 근무표</title>
+<title>쉼표</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -701,7 +701,7 @@ details .card{box-shadow:none;border-radius:0}
     $('#wCity').addEventListener('change',function(){var c=CITY[this.value]; if(this.value!==''&&c){NA.setCity(c[0],Number(c[1]),Number(c[2]));toast(c[0]+' 날씨를 보여줘요')}});
     $('#wAdd').addEventListener('click',function(){
       if($('#wCity').value===''){toast('날씨 지역을 먼저 골라 주세요');return}
-      toNative(); if(!NA.addWidget()) toast('홈 화면을 길게 눌러 위젯 → 근무표를 고르세요');
+      toNative(); if(!NA.addWidget()) toast('홈 화면을 길게 눌러 위젯 → 쉼표를 고르세요');
     });
     window.shiftImport=function(){var d=NA.takeImport(); if(d) try{importState(b64d(d))}catch(e){console.error('import',e);NA.doneImport();toast('옮길 내용을 읽을 수 없어요')}};
   }

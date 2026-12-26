@@ -188,6 +188,47 @@ details .card{border:0;padding:12px 0 0;margin:0}
 .cnt button{width:56px;height:56px;font-size:26px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
 .foot{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:16px} .foot .btn{min-height:54px;font-size:17px}
 .prog{color:var(--muted);font-size:14px;margin:0 0 4px}
+
+/* 디자인 2: 테두리 대신 여백과 옅은 색 */
+body{transition:background .2s}
+.wrap{padding-left:14px;padding-right:14px}
+.card{border:0;border-radius:22px;padding:18px;margin-bottom:14px;box-shadow:0 1px 2px rgba(20,25,40,.04),0 6px 20px rgba(20,25,40,.05)}
+details .card{box-shadow:none;border-radius:0}
+.card h2{font-size:17px}
+.btn,.big button,.pick,.cand,.opt,.wrow,.wchip,.tog,.pcell,.palette button,.brush button,.cnt button{border-color:var(--line);border-radius:14px}
+.btn{background:var(--soft);border-color:transparent;font-weight:700}
+.pill,.pill.off{border:0;background:color-mix(in srgb,var(--c) 20%,var(--surface));color:color-mix(in srgb,var(--c) 58%,var(--ink));font-weight:700;border-radius:10px}
+.top{margin:4px 0 10px}
+.top .label{font-size:24px;letter-spacing:-.5px}
+.icon{display:inline-flex;align-items:center;justify-content:center;color:var(--ink)}
+.icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#summary{background:color-mix(in srgb,var(--c,var(--accent)) 17%,var(--surface));color:var(--ink)}
+#summary .now{padding:20px 20px 14px}
+#summary .now small{color:var(--muted);font-size:15px;opacity:1}
+#summary .now b{font-size:38px;letter-spacing:-1px;color:color-mix(in srgb,var(--c,var(--accent)) 58%,var(--ink))}
+#summary .memo{padding:0 20px 14px}
+#summary .next{background:none;margin:0 20px;padding:12px 0 16px;border-top:1px solid color-mix(in srgb,var(--c,var(--accent)) 28%,transparent)}
+#summary .next div{padding:0;font-size:17px}
+#summary .next small{color:var(--muted)}
+#calCard{padding:12px 8px 16px}
+#calCard .grid{gap:2px}
+#cal .cell{border:0;background:transparent;border-radius:14px;min-height:72px;padding:4px 3px;align-items:center}
+#cal .cell .num{align-self:center;padding:0;font-size:15px;min-width:26px;height:26px;line-height:26px;text-align:center;border-radius:13px;color:var(--ink)}
+#cal .cell.sun .num{color:#e5484d} #cal .cell.sat .num{color:#4b7bec}
+#cal .cell.today{outline:0;background:var(--soft)}
+#cal .cell.today .num{background:var(--accent);color:var(--accent-ink);font-weight:700}
+#cal .cell .pill{height:32px;width:100%;border-radius:10px}
+#cal .cell.ovr::after{top:6px;right:6px}
+#calCard .stats{border-top:1px solid var(--line);margin:12px 8px 0;padding:14px 0 0;gap:14px}
+.stat{font-size:15px}
+.sheet{border:0;border-radius:26px 26px 0 0;padding:22px 18px 26px}
+.sheet h3{font-size:20px}
+.themes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 16px}
+.themes button{border:2px solid var(--line);border-radius:16px;padding:12px;text-align:left;font-weight:700;background:var(--surface)}
+.themes button[aria-pressed="true"],.modes button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.themes span{display:flex;gap:5px;margin-bottom:8px}.themes i{width:24px;height:24px;border-radius:8px}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.modes button{min-height:48px;border:2px solid var(--line);border-radius:14px;background:var(--surface);font-weight:700}
 </style>
 </head>
 <body>
@@ -196,9 +237,9 @@ details .card{border:0;padding:12px 0 0;margin:0}
     <div class="top">
       <span class="label"></span>
       <button class="icon txt" data-nav="today">오늘</button>
-      <button class="icon" data-nav="-1" aria-label="이전 달">‹</button>
-      <button class="icon" data-nav="1" aria-label="다음 달">›</button>
-      <button class="icon" id="openSet" aria-label="설정">⚙</button>
+      <button class="icon" data-nav="-1" aria-label="이전 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="icon" data-nav="1" aria-label="다음 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="icon" id="openSet" aria-label="설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
     </div>
     <div class="card" id="wiz" hidden></div>
     <div id="homeBody">
@@ -210,7 +251,7 @@ details .card{border:0;padding:12px 0 0;margin:0}
     </div>
   </main>
   <main id="p-set" hidden>
-    <div class="top"><button class="icon" id="closeSet" aria-label="뒤로">‹</button><span class="label2" style="font-size:20px;font-weight:700">설정</span></div>
+    <div class="top"><button class="icon" id="closeSet" aria-label="뒤로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="label2" style="font-size:20px;font-weight:700">설정</span></div>
     <div class="card">
       <h2>지금 내 근무</h2>
       <ul class="say" id="say"></ul>
@@ -221,6 +262,11 @@ details .card{border:0;padding:12px 0 0;margin:0}
       <p class="hint" style="margin-top:8px">누르면 바로 근무표에 적용돼요.</p>
       <div id="ruleUI"></div>
     </details>
+    <div class="card">
+      <h2>화면 색</h2>
+      <div class="themes" id="themes"></div>
+      <div class="modes" id="modes"></div>
+    </div>
     <div class="card">
       <h2>백업</h2>
       <p class="hint">근무와 메모는 이 폰 안에만 있어요. 폰을 바꾸기 전에 파일로 저장해 두세요.</p>
@@ -391,6 +437,31 @@ details .card{border:0;padding:12px 0 0;margin:0}
   if(!S||!Array.isArray(S.shifts)||!S.shifts.length||typeof S.anchor!=='number') S=defaults();
   S.pattern=Array.isArray(S.pattern)?S.pattern:[]; S.overrides=S.overrides||{}; S.marks=S.marks||{}; S.notes=S.notes||{};
   if(S.setup===undefined) S.setup=!!raw;
+  /* 화면 색. c = 근무 종류 순서대로 칠할 색, o = 휴무 색, l/d = 밝은/어두운 화면의 [바탕, 카드, 글자, 흐린 글자, 선, 옅은 면, 강조] */
+  var THEMES={
+    sky:{n:'맑은 파랑',c:['#f5a30a','#14a38b','#5468e0'],o:'#ee5d62',l:['#f4f6fb','#ffffff','#1c2333','#667089','#e6e9f1','#eef1f9','#4257d6'],d:['#10131b','#1a1f2b','#eceff7','#9ba5bb','#2b3242','#242b3b','#93a4ff']},
+    warm:{n:'따뜻한 베이지',c:['#dda92f','#6d9a78','#80699f'],o:'#cc4a5c',l:['#faf5ee','#fffdfa','#3b2e26','#84746a','#eee4d9','#f5ece1','#a8592c'],d:['#191512','#241f1a','#f5ece3','#b3a497','#3a322b','#312a23','#e9a878']},
+    leaf:{n:'편안한 초록',c:['#dda312','#7d9c38','#2d7f97'],o:'#dd6257',l:['#f2f7f3','#ffffff','#1d2e27','#62756c','#e1eae4','#e9f2ec','#27774f'],d:['#0f1613','#19221d','#e8f1ec','#9ab0a5','#2a3730','#223029','#7fd0a5']},
+    mono:{n:'깔끔한 흑백',c:['#a3a8b0','#7d8590','#2f3540'],o:'#e5484d',l:['#f7f7f8','#ffffff','#18191c','#6b6e75','#e8e8eb','#f0f0f2','#222428'],d:['#0e0e10','#1a1a1d','#f2f2f4','#a2a3a9','#2e2e33','#27272b','#e9e9ec']}
+  };
+  var OLD={'#b45309':0,'#0f766e':1,'#4338ca':2,'#64748b':'o'}, mq=window.matchMedia('(prefers-color-scheme:dark)');
+  function paintShifts(k){var i=0,T=THEMES[k]; S.shifts.forEach(function(s){if(s.off) s.color=T.o; else {s.color=S.shifts.filter(function(x){return !x.off}).length===2&&i===1?T.c[2]:T.c[i%3]; i++}})}
+  if(!THEMES[S.theme]){S.theme='sky'; S.shifts.forEach(function(s){var c=OLD[s.color]; if(c!==undefined) s.color=c==='o'?THEMES.sky.o:THEMES.sky.c[c]})}
+  function applyLook(){
+    var dark=S.look==='dark'||(S.look!=='light'&&mq.matches), v=THEMES[S.theme][dark?'d':'l'], e=document.documentElement;
+    e.setAttribute('data-theme',dark?'dark':'light');
+    ['--bg','--surface','--ink','--muted','--line','--soft','--accent'].forEach(function(k,i){e.style.setProperty(k,v[i])});
+    e.style.setProperty('--accent-ink',dark?v[0]:'#ffffff');
+    var m=document.querySelector('meta[name=theme-color]'); if(m) m.content=v[0];
+  }
+  mq.addEventListener('change',applyLook);
+  function renderLook(){
+    applyLook();
+    $('#themes').innerHTML=Object.keys(THEMES).map(function(k){var T=THEMES[k];return '<button data-th="'+k+'" aria-pressed="'+(S.theme===k)+'"><span>'+[T.c[0],T.c[2],T.o].map(function(c){return '<i style="background:'+c+'"></i>'}).join('')+'</span>'+T.n+'</button>'}).join('');
+    $('#modes').innerHTML=[['auto','폰 설정대로'],['light','밝게'],['dark','어둡게']].map(function(m){return '<button data-lk="'+m[0]+'" aria-pressed="'+((S.look||'auto')===m[0])+'">'+m[1]+'</button>'}).join('');
+  }
+  $('#themes').addEventListener('click',function(e){var b=e.target.closest('[data-th]'); if(!b) return; S.theme=b.dataset.th; paintShifts(S.theme); save(); renderAll()});
+  $('#modes').addEventListener('click',function(e){var b=e.target.closest('[data-lk]'); if(!b) return; S.look=b.dataset.lk; save(); renderLook()});
   function sh(id){for(var i=0;i<S.shifts.length;i++) if(S.shifts[i].id===id) return S.shifts[i]; return null}
   S.pattern=S.pattern.filter(sh);
   function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){toast('저장이 안 됐어요. 크롬에서 열어 주세요');return false}}
@@ -472,7 +543,7 @@ details .card{border:0;padding:12px 0 0;margin:0}
     var c=Object.keys(S.marks).length; $('#markCount').textContent=c?c+'일 찍음':'';
   }
   function renderLight(){renderSummary();renderCal($('#cal'),'view');renderStats();renderPattern();renderPreview();renderBrush();renderCal($('#cal2'),'mark');renderLabels();renderRules();renderWiz()}
-  function renderAll(){renderShiftEditor();renderLight()}
+  function renderAll(){renderLook();renderShiftEditor();renderLight()}
   function changed(keep){if(keep!==true) S.setup=true; save();renderLight()}
 
   /* ---------- 탭 ---------- */

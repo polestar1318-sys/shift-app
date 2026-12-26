@@ -495,7 +495,7 @@ details .card{box-shadow:none;border-radius:0}
   function sh(id){for(var i=0;i<S.shifts.length;i++) if(S.shifts[i].id===id) return S.shifts[i]; return null}
   S.pattern=S.pattern.filter(sh);
   /* 갤럭시용 앱 안에서 열렸을 때만 있는 통로. 위젯이 그릴 내용을 넘긴다 */
-  var NA=window.ShiftNative||null, APK_READY=false;
+  var NA=window.ShiftNative||null, APK_READY=true;
   function toNative(){if(NA) try{NA.save(JSON.stringify(Object.assign({pal:THEMES[S.theme]},S)))}catch(e){}}
   function save(){try{localStorage.setItem(KEY,JSON.stringify(S));toNative();return true}catch(e){toast('저장이 안 됐어요. 크롬에서 열어 주세요');return false}}
 

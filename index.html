@@ -240,6 +240,8 @@ details .card{box-shadow:none;border-radius:0}
 #who{width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;font:inherit;font-size:17px;padding:0 14px;margin:4px 0 10px}
 .chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px}.chk input{width:22px;height:22px;accent-color:var(--accent)}
 #viewBar{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0 6px 10px}#viewBar b{font-size:18px}#viewBar small{color:var(--muted);font-size:13px}
+#liveOn{background:var(--soft);border-radius:14px;padding:12px 14px;margin:0 0 10px}#liveOn b{display:block}#liveOn small{color:var(--muted);font-size:14px}
+#liveSet ol{margin:8px 0 12px;padding-left:22px}#liveSet li{margin-bottom:8px}#tok{width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;font:inherit;padding:0 14px;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -274,9 +276,21 @@ details .card{box-shadow:none;border-radius:0}
       <p class="hint">링크를 복사해 카톡에 붙여 넣으세요. 가족은 설치 없이 내 달력을 볼 수 있고, 고칠 수는 없어요.</p>
       <input type="text" id="who" maxlength="10" placeholder="보여줄 이름 (예: 아빠)" aria-label="보여줄 이름" autocomplete="off">
       <label class="chk"><input type="checkbox" id="whoMemo">메모도 같이 보내기</label>
+      <div id="liveOn" hidden><b>저절로 바뀌는 중</b><small id="liveMsg"></small></div>
       <button class="btn primary wide" id="viewCopy">가족용 링크 복사</button>
       <input type="text" id="viewUrl" readonly aria-label="가족용 링크" hidden style="width:100%;margin-top:8px;min-height:44px">
-      <p class="hint" style="margin:10px 0 0">하루만 바꾼 근무나 바뀐 패턴은 저절로 전해지지 않아요. 바뀌면 링크를 다시 보내 주세요.</p>
+      <p class="hint" id="liveHint" style="margin:10px 0 0"></p>
+      <button class="btn wide" id="liveOff" hidden>자동 공유 끄기</button>
+      <details id="liveSet" style="margin-top:14px"><summary style="font-weight:700;min-height:44px;display:flex;align-items:center;color:var(--accent)">고칠 때마다 저절로 바뀌게 하기</summary>
+        <ol>
+          <li>아래 버튼으로 GitHub 열쇠 만드는 곳을 여세요.<button class="btn wide" id="tokOpen">열쇠 만드는 곳</button></li>
+          <li><b>Expiration</b>을 <b>No expiration</b>으로 바꾸고, 맨 아래 초록색 <b>Generate token</b>을 누르세요.</li>
+          <li><b>ghp_</b>로 시작하는 글자를 복사해 여기에 붙여 넣으세요.</li>
+        </ol>
+        <input type="password" id="tok" placeholder="ghp_..." aria-label="GitHub 열쇠" autocomplete="off">
+        <button class="btn primary wide" id="liveStart" style="margin-top:0">자동 공유 켜기</button>
+        <p class="hint" style="margin:10px 0 0">열쇠는 이 폰에만 저장돼요. 다른 사람에게 보여주지 마세요.</p>
+      </details>
     </div>
     <div class="card" id="wCard" hidden>
       <h2>홈 화면 위젯</h2>
@@ -477,7 +491,7 @@ details .card{box-shadow:none;border-radius:0}
   var S=null, raw=null;
   try{raw=localStorage.getItem(KEY); S=raw?JSON.parse(raw):null}catch(e){S=null}
   /* 가족용 보기: 받은 달력은 따로 저장하고, 이 폰에 있는 내 근무는 건드리지 않는다 */
-  var VKEY='shiftapp-view-v1', VIEW=null, badView=false;
+  var VKEY='shiftapp-view-v1', FKEY='shiftapp-feed-v1', VIEW=null, badView=false, FEED=null, seen=null;
   function readView(x){
     var d=JSON.parse(x), int=function(n){return typeof n==='number'&&n%1===0};
     if(!d||d.v!==1||!Array.isArray(d.s)||!d.s.length||d.s.length>8||typeof d.p!=='string'||!/^[0-7]{1,1100}$/.test(d.p)||!int(d.a)||!int(d.t)) throw 0;
@@ -488,14 +502,27 @@ details .card{box-shadow:none;border-radius:0}
     VIEW={who:String(d.w||'').slice(0,10),day:d.t};
     return {shifts:sf,pattern:d.p.split('').map(function(c){return id(Number(c))}),anchor:d.a,overrides:ov,notes:nt,marks:{},setup:true,theme:String(d.c)};
   }
+  function readFeed(x){
+    var f=JSON.parse(x);
+    if(!/^[0-9a-f]{20,40}$/.test(f.g)||!/^[A-Za-z0-9-]{1,39}$/.test(f.u)||!/^[A-Za-z0-9_-]{43}$/.test(f.k)) throw 0;
+    return {g:f.g,u:f.u,k:f.k};
+  }
   (function(){
-    var m=/^#v=(.+)$/.exec(location.hash), x=null;
+    var m=/^#([vf])=(.+)$/.exec(location.hash), x, own=raw||window.ShiftNative||location.hash.indexOf('#r=')===0, get=function(k){try{return localStorage.getItem(k)}catch(e){return null}};
     try{
-      if(m){x=b64d(m[1]); S=readView(x); try{localStorage.setItem(VKEY,x)}catch(e){}}
-      else if(!raw&&!window.ShiftNative&&location.hash.indexOf('#r=')!==0&&(x=localStorage.getItem(VKEY))) S=readView(x);
-    }catch(e){VIEW=null; badView=!!m}
+      if(m&&m[1]==='v'){x=b64d(m[2]); S=readView(x); try{localStorage.setItem(VKEY,x);localStorage.removeItem(FKEY)}catch(e){}}
+      else if(m||(!own&&get(FKEY))){
+        x=m?b64d(m[2]):get(FKEY); FEED=readFeed(x);
+        if(get(FKEY)!==JSON.stringify(FEED)) try{localStorage.setItem(FKEY,JSON.stringify(FEED));localStorage.removeItem(VKEY)}catch(e){}
+        seen=get(VKEY);
+        if(seen) S=readView(seen); else {S=null; VIEW={who:'',day:0}}
+      }
+      else if(!own&&(x=get(VKEY))) S=readView(x);
+    }catch(e){VIEW=null; FEED=null; badView=!!m}
+    /* 가족이 '홈 화면에 추가'하면 이 링크 주소 그대로 추가되게 한다 */
+    if(VIEW){var mf=document.querySelector('link[rel=manifest]'); if(mf) mf.remove()}
   })();
-  window.addEventListener('hashchange',function(){if(/^#[vr]=/.test(location.hash)) location.reload()});
+  window.addEventListener('hashchange',function(){if(/^#[vrf]=/.test(location.hash)) location.reload()});
   if(!S||!Array.isArray(S.shifts)||!S.shifts.length||typeof S.anchor!=='number') S=defaults();
   S.pattern=Array.isArray(S.pattern)?S.pattern:[]; S.overrides=S.overrides||{}; S.marks=S.marks||{}; S.notes=S.notes||{};
   if(S.setup===undefined) S.setup=!!raw;
@@ -530,7 +557,7 @@ details .card{box-shadow:none;border-radius:0}
   /* 갤럭시용 앱 안에서 열렸을 때만 있는 통로. 위젯이 그릴 내용을 넘긴다 */
   var NA=window.ShiftNative||null, APK_READY=true;
   function toNative(){if(NA&&!VIEW) try{NA.save(JSON.stringify(Object.assign({pal:THEMES[S.theme]},S)))}catch(e){}}
-  function save(){if(VIEW) return true; try{localStorage.setItem(KEY,JSON.stringify(S));toNative();return true}catch(e){toast('저장이 안 됐어요. 크롬에서 열어 주세요');return false}}
+  function save(){if(VIEW) return true; publishSoon(); try{localStorage.setItem(KEY,JSON.stringify(S));toNative();return true}catch(e){toast('저장이 안 됐어요. 크롬에서 열어 주세요');return false}}
 
   var brushId=S.shifts[0].id, patBrush=S.shifts[0].id, sheetN=null, found=null;
 
@@ -951,13 +978,85 @@ details .card{box-shadow:none;border-radius:0}
     try{ navigator.clipboard.writeText(url).then(function(){toast('링크를 복사했어요')},fallback) }catch(e){fallback()}
   });
   /* ---------- 가족용 보기 링크: 내용은 전부 # 뒤에 있어서 서버로 가지 않는다 ---------- */
-  function viewLink(){
-    var idx={}, o={}, m={}, memo=$('#whoMemo').checked; S.shifts.forEach(function(s,i){idx[s.id]=i});
+  function viewData(memo){
+    var idx={}, o={}, m={}; S.shifts.forEach(function(s,i){idx[s.id]=i});
     Object.keys(S.overrides).forEach(function(k){if(Number(k)>=todayN-40&&S.overrides[k] in idx) o[k]=idx[S.overrides[k]]});
     if(memo) Object.keys(S.notes).forEach(function(k){if(Number(k)>=todayN-40) m[k]=S.notes[k]});
     var d={v:1,w:S.who||'',t:todayN,s:S.shifts.map(function(s){return [s.name,s.short,s.color,s.off?1:0]}),p:S.pattern.map(function(id){return idx[id]}).join(''),a:S.anchor,o:o,c:S.theme};
     if(memo) d.m=m;
-    return location.href.split('#')[0].split('?')[0]+'#v='+b64e(JSON.stringify(d));
+    return d;
+  }
+  function here(){return location.href.split('#')[0].split('?')[0]}
+  function viewLink(){
+    if(LIVE) return here()+'#f='+b64e(JSON.stringify({g:LIVE.g,u:LIVE.u,k:LIVE.k}));
+    return here()+'#v='+b64e(JSON.stringify(viewData($('#whoMemo').checked)));
+  }
+
+  /* ---------- 자동 공유: 암호로 잠근 달력을 내 GitHub 비공개 gist 하나에 덮어쓴다.
+     푸는 열쇠(k)는 가족 링크의 # 뒤에만 있고 서버에는 가지 않는다 ---------- */
+  var LKEY='shiftapp-live-v1', LIVE=null, pubT=0, pubBusy=false;
+  try{LIVE=VIEW?null:JSON.parse(localStorage.getItem(LKEY))}catch(e){}
+  function b64b(u){var s='';for(var i=0;i<u.length;i++) s+=String.fromCharCode(u[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+  function unb64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4) s+='=';return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
+  function aes(k,use){return crypto.subtle.importKey('raw',unb64(k),'AES-GCM',false,[use])}
+  function lock(k,txt){var iv=crypto.getRandomValues(new Uint8Array(12));return aes(k,'encrypt').then(function(y){return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},y,new TextEncoder().encode(txt))}).then(function(c){return b64b(iv)+'.'+b64b(new Uint8Array(c))})}
+  function unlock(k,s){var p=s.trim().split('.');return aes(k,'decrypt').then(function(y){return crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(p[0])},y,unb64(p[1]))}).then(function(b){return new TextDecoder().decode(b)})}
+  function gh(method,path,tok,body){
+    var h={Accept:'application/vnd.github+json'}; if(tok) h.Authorization='Bearer '+tok; if(body) h['Content-Type']='application/json';
+    return fetch('https://api.github.com'+path,{method:method,headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store'}).then(function(r){if(!r.ok) throw r.status; return r.status===204?null:r.json()});
+  }
+  function saveLive(){try{if(LIVE) localStorage.setItem(LKEY,JSON.stringify(LIVE)); else localStorage.removeItem(LKEY)}catch(e){}}
+  function sig(){var d=viewData(LIVE.m); delete d.t; return JSON.stringify(d)}
+  function renderLive(){
+    $('#liveOn').hidden=$('#liveOff').hidden=!LIVE; $('#liveSet').hidden=!!LIVE;
+    $('#liveHint').textContent=LIVE?'링크는 한 번만 보내면 돼요. 고치면 가족 화면도 5분쯤 안에 바뀌어요.':'이 링크는 지금 달력만 보내요. 근무를 고치면 다시 보내야 해요.';
+    if(LIVE){$('#whoMemo').checked=!!LIVE.m; $('#liveMsg').textContent=LIVE.err==='key'?'열쇠가 안 맞아요. 껐다가 새 열쇠로 다시 켜 주세요.':LIVE.last===sig()?'마지막으로 보냄: '+(LIVE.at||''):LIVE.err?'아직 못 보냈어요. 인터넷에 연결되면 다시 보내요.':'보내는 중이에요.'}
+  }
+  function publishSoon(){if(!LIVE||VIEW) return; clearTimeout(pubT); pubT=setTimeout(publish,2500)}
+  function publish(){
+    if(!LIVE||VIEW||pubBusy||!S.setup||!S.pattern.length) return;
+    var s=sig(), L=LIVE; if(L.last===s){renderLive();return}
+    pubBusy=true; renderLive();
+    lock(L.k,JSON.stringify(viewData(L.m))).then(function(c){return gh('PATCH','/gists/'+L.g,L.t,{files:{'s.txt':{content:c}}})}).then(function(){
+      var n=new Date(); L.last=s; L.err=''; L.at=(n.getMonth()+1)+'/'+n.getDate()+' '+n.getHours()+':'+String(n.getMinutes()).padStart(2,'0');
+    },function(e){L.err=e===401||e===403||e===404?'key':'net'}).then(function(){
+      pubBusy=false; if(LIVE===L){saveLive();renderLive();if(!L.err&&sig()!==L.last) publishSoon()}
+    });
+  }
+  window.addEventListener('online',publishSoon);
+  document.addEventListener('visibilitychange',function(){if(document.hidden){if(pubT){clearTimeout(pubT);publish()}} else publishSoon()});
+  $('#whoMemo').addEventListener('change',function(){if(LIVE){LIVE.m=this.checked;saveLive();publishSoon()}});
+  $('#tokOpen').addEventListener('click',function(){
+    var u='https://github.com/settings/tokens/new?scopes=gist&description=shift-app';
+    if(!NA){window.open(u,'_blank','noopener');return}
+    navigator.clipboard.writeText(u).then(function(){toast('주소를 복사했어요. 크롬 주소창에 붙여 넣으세요')},function(){toast('크롬에서 github.com/settings/tokens 를 여세요')});
+  });
+  $('#liveStart').addEventListener('click',function(){
+    var tok=$('#tok').value.trim(), b=this;
+    if(!S.setup||!S.pattern.length){toast('근무를 먼저 맞춰 주세요');return}
+    if(!/^(ghp_|github_pat_)[A-Za-z0-9_]{20,}$/.test(tok)){toast('ghp_로 시작하는 글자를 모두 붙여 넣어 주세요');return}
+    b.disabled=true; var k=b64b(crypto.getRandomValues(new Uint8Array(32))), memo=$('#whoMemo').checked;
+    lock(k,JSON.stringify(viewData(memo))).then(function(c){return gh('POST','/gists',tok,{description:'쉼표 가족 공유 (암호로 잠김)',public:false,files:{'s.txt':{content:c}}})}).then(function(r){
+      LIVE={g:r.id,u:r.owner.login,k:k,t:tok,m:memo}; saveLive(); $('#tok').value=''; renderLive(); publish(); toast('켰어요. 가족용 링크를 복사해 보내세요');
+    }).catch(function(e){toast(e===401?'열쇠가 맞지 않아요':e===403||e===404?'gist 권한이 있는 열쇠가 필요해요':'연결하지 못했어요. 잠시 뒤 다시 해 주세요')}).then(function(){b.disabled=false});
+  });
+  $('#liveOff').addEventListener('click',function(){
+    if(!this.dataset.sure){var b=this;b.dataset.sure=1;b.textContent='한 번 더 누르면 꺼져요';setTimeout(function(){delete b.dataset.sure;b.textContent='자동 공유 끄기'},4000);return}
+    var L=LIVE; LIVE=null; saveLive(); renderLive();
+    gh('DELETE','/gists/'+L.g,L.t).then(function(){toast('껐어요. 가족 링크도 더는 안 바뀌어요')},function(){toast('껐어요. 서버에 남은 내용은 암호로 잠겨 있어요')});
+  });
+
+  /* 가족 화면: 열 때는 바로, 켜 두면 5분마다 새 달력을 확인한다 */
+  function pull(first){
+    if(!FEED) return;
+    var rawUrl='https://gist.githubusercontent.com/'+FEED.u+'/'+FEED.g+'/raw/s.txt';
+    var viaRaw=function(){return fetch(rawUrl).then(function(r){if(!r.ok) throw r.status;return r.text()})};
+    (first?gh('GET','/gists/'+FEED.g).then(function(r){return r.files['s.txt'].content}).catch(function(e){if(e===404) throw e; return viaRaw()}):viaRaw()).then(function(c){return unlock(FEED.k,c)}).then(function(x){
+      if(x===seen) return;
+      readView(x); localStorage.setItem(VKEY,x); if(localStorage.getItem(VKEY)===x) location.reload();
+    }).catch(function(e){
+      if(e===404) $('#viewBar small').textContent='공유가 꺼졌어요'; else if(!seen) $('#viewBar small').textContent='불러오지 못했어요. 인터넷을 확인해 주세요';
+    });
   }
   if(S.who) $('#who').value=S.who;
   $('#who').addEventListener('input',function(){S.who=this.value.trim();save()});
@@ -970,7 +1069,12 @@ details .card{box-shadow:none;border-radius:0}
   if(VIEW){
     $('#viewBar').hidden=false; $('#openSet').hidden=true;
     $('#viewBar b').textContent=VIEW.who?VIEW.who+' 근무':'가족 근무';
-    $('#viewBar small').textContent=fmt(VIEW.day)+'에 보낸 달력';
+    $('#viewBar small').textContent=FEED?(seen?'저절로 바뀌는 달력':'불러오는 중이에요'):fmt(VIEW.day)+'에 보낸 달력';
+    if(FEED){
+      if(!seen){$('#homeBody').style.display='none';$('#wiz').style.display='none'}
+      pull(true); setInterval(function(){if(!document.hidden) pull(false)},300000);
+      document.addEventListener('visibilitychange',function(){if(!document.hidden) pull(true)});
+    }
   }
   if(badView) setTimeout(function(){toast('링크가 잘렸어요. 다시 보내 달라고 해 주세요')},300);
   var pendingImport=null;
@@ -1107,7 +1211,7 @@ details .card{box-shadow:none;border-radius:0}
   });
 
   try{if(layer()) history.replaceState(null,'')}catch(e){}
-  renderAll(); toNative();
+  renderAll(); toNative(); renderLive(); publishSoon();
   readImport(); if(window.shiftImport) shiftImport();
 
   /* 앱을 켜둔 채 날짜가 바뀌면 '오늘'을 새로 계산 */

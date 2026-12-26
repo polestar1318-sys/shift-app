@@ -7,6 +7,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="쉼표">
 <meta name="theme-color" content="#2457c5">
 <meta name="robots" content="noindex">
 <style>
@@ -241,7 +244,7 @@ details .card{box-shadow:none;border-radius:0}
 .chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px}.chk input{width:22px;height:22px;accent-color:var(--accent)}
 #viewBar{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0 6px 10px}#viewBar b{font-size:18px}#viewBar small{color:var(--muted);font-size:13px}
 #liveOn{background:var(--soft);border-radius:14px;padding:12px 14px;margin:0 0 10px}#liveOn b{display:block}#liveOn small{color:var(--muted);font-size:14px}
-#liveSet ol{margin:8px 0 12px;padding-left:22px}#liveSet li{margin-bottom:8px}#tok{width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;font:inherit;padding:0 14px;margin-bottom:8px}
+#liveSet ol{margin:8px 0 12px;padding-left:22px}#liveSet li{margin-bottom:8px}#tok{width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;font:inherit;font-size:16px;padding:0 14px;margin-bottom:8px}
 
 #almRow{display:flex;align-items:center;gap:10px;width:100%;border:0;background:var(--surface);border-radius:18px;min-height:54px;padding:8px 18px;margin-bottom:14px;text-align:left;font-size:16px;box-shadow:0 1px 2px rgba(20,25,40,.04),0 6px 20px rgba(20,25,40,.05)}
 #almRow small{color:var(--muted);font-size:14px}#almRow b{margin-left:auto}
@@ -254,6 +257,11 @@ details .card{box-shadow:none;border-radius:0}
 #almName{width:100%;min-height:52px;font:inherit;font-size:17px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;padding:0 14px;margin-bottom:6px}
 .warn{border:2px solid #e5484d}
 .up{display:flex;gap:10px;align-items:center;min-height:42px;border-top:1px solid var(--line);font-size:16px}.up:first-of-type{border-top:0}.up span:first-child{color:var(--muted);min-width:104px;font-size:14px}.up b{min-width:56px}
+
+/* 아이폰: 글자가 16px 보다 작은 칸을 누르면 화면이 확대되고, 빠르게 두 번 누르면 커지는 것을 막는다 */
+button,summary,.cell{touch-action:manipulation}
+input,select,textarea,.field input[type=text],.field input[type=date],.field input[type=number],.srow input[type=text]{font-size:max(16px,1em)}
+#iosCard ol{margin:8px 0 12px;padding-left:22px;font-size:16px}#iosCard li{margin-bottom:8px}#iosCard svg{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
@@ -266,6 +274,7 @@ details .card{box-shadow:none;border-radius:0}
       <button class="icon" data-nav="1" aria-label="다음 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       <button class="icon" id="openSet" aria-label="설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
     </div>
+    <div class="card" id="iosCard" hidden></div>
     <div id="viewBar" hidden><b></b><small></small></div>
     <div class="card" id="wiz" hidden></div>
     <div id="homeBody">
@@ -275,6 +284,7 @@ details .card{box-shadow:none;border-radius:0}
         <div class="grid" id="cal"></div>
         <div class="stats" id="stats"></div>
       </div>
+      <button class="btn wide" id="mineBtn" hidden style="margin-top:0">내 근무표 만들기</button>
     </div>
   </main>
   <main id="p-set" hidden>
@@ -1187,6 +1197,31 @@ details .card{box-shadow:none;border-radius:0}
       document.addEventListener('visibilitychange',function(){if(!document.hidden) pull(true)});
     }
   }
+  /* 받은 달력만 보던 사람이 자기 근무표를 새로 만들거나, 이미 있으면 자기 것으로 돌아간다 */
+  $('#mineBtn').hidden=!VIEW; if(raw) $('#mineBtn').textContent='내 근무표로 돌아가기';
+  $('#mineBtn').addEventListener('click',function(){
+    if(!raw&&!this.dataset.sure){this.dataset.sure=1;this.textContent='한 번 더 누르면 만들어요 (이 달력은 받은 링크로 다시 볼 수 있어요)';return}
+    try{localStorage.removeItem(VKEY);localStorage.removeItem(FKEY)}catch(e){}
+    location.replace(here());
+  });
+  /* ---------- 아이폰 안내: 홈 화면 앱은 사파리와 저장 공간이 달라서, 근무를 넣기 전에 먼저 추가하게 한다 ---------- */
+  (function(){
+    var ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1), kakao=/KAKAOTALK/i.test(ua), el=$('#iosCard'), CK='shiftapp-ios-ok', hide=null;
+    var app=navigator.standalone===true||window.matchMedia('(display-mode:standalone)').matches;
+    try{hide=localStorage.getItem(CK)}catch(e){}
+    if(NA||app||VIEW||(!ios&&!kakao)||(hide&&!kakao)) return;
+    if(kakao){
+      el.innerHTML='<h2>'+(ios?'사파리':'크롬')+'에서 열어 주세요</h2><p class="hint">카톡 안에서는 앱처럼 쓸 수 없고, 넣은 근무가 사라질 수 있어요.</p><button class="btn primary wide" data-ext>브라우저로 열기</button>';
+    } else {
+      el.innerHTML='<h2>먼저 홈 화면에 추가하세요</h2><ol><li>사파리의 공유 버튼 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg> 을 누르세요. 안 보이면 <b>···</b> 안에 있어요.</li><li><b>홈 화면에 추가</b>를 누르세요.</li><li>홈 화면에 생긴 <b>쉼표</b>를 열고 근무를 고르세요.</li></ol><p class="hint">여기서 고른 근무는 홈 화면 앱으로 옮겨지지 않아요. 꼭 추가한 뒤에 고르세요.</p><button class="btn wide" data-skip style="margin-top:0">추가하지 않고 여기서 쓰기</button>';
+      if(!S.setup) $('#wiz').style.display='none';
+    }
+    el.hidden=false;
+    el.addEventListener('click',function(e){
+      if(e.target.closest('[data-ext]')) location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href);
+      if(e.target.closest('[data-skip]')){el.hidden=true;$('#wiz').style.display='';try{localStorage.setItem(CK,'1')}catch(x){}}
+    });
+  })();
   if(badView) setTimeout(function(){toast('링크가 잘렸어요. 다시 보내 달라고 해 주세요')},300);
   var pendingImport=null;
   function clearHash(){try{history.replaceState(null,'',location.href.split('#')[0])}catch(e){}}

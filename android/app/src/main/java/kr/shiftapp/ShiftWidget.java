@@ -225,20 +225,7 @@ public class ShiftWidget extends AppWidgetProvider {
             line = parse(a.optString(4), line); accent = parse(a.optString(6), accent);
         }
 
-        /** 웹앱의 shiftAt 과 같은 계산. n 은 1970-01-01 부터 센 날수. */
-        private JSONObject shift(int n) {
-            JSONObject ov = st.optJSONObject("overrides");
-            JSONObject s = ov == null ? null : byId(ov.optString("" + n));
-            if (s != null) return s;
-            JSONArray pt = st.optJSONArray("pattern");
-            if (pt == null || pt.length() == 0) return null;
-            return byId(pt.optString(Math.floorMod(n - st.optInt("anchor"), pt.length())));
-        }
-        private JSONObject byId(String id) {
-            JSONArray a = st.optJSONArray("shifts");
-            for (int i = 0; a != null && !id.isEmpty() && i < a.length(); i++) if (id.equals(a.optJSONObject(i).optString("id"))) return a.optJSONObject(i);
-            return null;
-        }
+        private JSONObject shift(int n) { return Shifts.at(st, n); }
         private int color(JSONObject s) { return parse(s.optString("color"), accent); }
         private static int parse(String s, int def) { try { return Color.parseColor(s); } catch (Exception e) { return def; } }
         private static int tint(int c, float f, int base) {

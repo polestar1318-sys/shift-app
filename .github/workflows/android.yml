@@ -43,6 +43,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -dns-server 8.8.8.8
           script: python3 android/test.py
       - uses: actions/upload-artifact@v4
         if: always()

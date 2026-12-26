@@ -20,6 +20,9 @@ def tap(pat, wait=30):
     f = find(pat, wait)
     if not f: shot('fail'); print('못 찾음:', pat, nodes()); print(adb('logcat', '-d', '-t', '150', '*:E')); sys.exit(1)
     b = f[1]; adb('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1.5)
+for _ in range(60):
+    if '1 received' in adb('shell', 'ping', '-c', '1', '-W', '1', 'polestar1318-sys.github.io'): break
+    time.sleep(1)
 print(adb('install', '-r', 'shift.apk'))
 day = (datetime.datetime.strptime(adb('shell', 'date', '+%Y-%m-%d').strip(), '%Y-%m-%d') - datetime.datetime(1970, 1, 1)).days
 state = {'shifts': [{'id': 'a', 'name': '주간', 'short': '주', 'color': '#f5a30a', 'off': False}, {'id': 'c', 'name': '야간', 'short': '야', 'color': '#5468e0', 'off': False}, {'id': 'd', 'name': '휴무', 'short': '휴', 'color': '#ee5d62', 'off': True}],

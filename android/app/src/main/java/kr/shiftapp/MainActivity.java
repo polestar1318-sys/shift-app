@@ -11,6 +11,7 @@ import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -26,6 +27,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> picker;
     private String pendingImport, backupText;
+    private boolean failed;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -41,6 +43,16 @@ public class MainActivity extends Activity {
             /* 우리 앱 주소만 이 창에서 연다 (연결 통로가 다른 사이트에 열리지 않게) */
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return !r.getUrl().toString().startsWith(BASE);
+            }
+            /* 처음 열 때 인터넷이 없으면 안내를 띄우고 연결될 때까지 다시 시도한다 (한 번 열린 뒤에는 인터넷 없이도 열림) */
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                if (!r.isForMainFrame()) return;
+                failed = true;
+                v.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='font:18px sans-serif;text-align:center;padding:40vh 20px 0;color:#667089'>인터넷에 연결되면 근무표가 열려요", "text/html", "utf-8", null);
+                v.postDelayed(() -> { if (!isDestroyed()) v.loadUrl(BASE); }, 4000);
+            }
+            @Override public void onPageFinished(WebView v, String url) {
+                if (failed && url.startsWith(BASE) && "교대 근무표".equals(v.getTitle())) { failed = false; v.clearHistory(); }
             }
         });
         web.setWebChromeClient(new WebChromeClient() {

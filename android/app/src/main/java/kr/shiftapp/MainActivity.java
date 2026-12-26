@@ -26,7 +26,8 @@ public class MainActivity extends Activity {
     private static final int PICK = 1, SAVE = 2;
     private WebView web;
     private ValueCallback<Uri[]> picker;
-    private String pendingImport, backupText;
+    private volatile String pendingImport;
+    private String backupText;
     private boolean failed;
 
     @Override protected void onCreate(Bundle b) {
@@ -126,7 +127,8 @@ public class MainActivity extends Activity {
                 } catch (Exception e) { Toast.makeText(MainActivity.this, "저장할 곳을 열 수 없어요", Toast.LENGTH_LONG).show(); }
             });
         }
-        @JavascriptInterface public String takeImport() { String s = pendingImport; pendingImport = null; return s == null ? "" : s; }
+        @JavascriptInterface public String takeImport() { String s = pendingImport; return s == null ? "" : s; }
+        @JavascriptInterface public void doneImport() { pendingImport = null; }
         @JavascriptInterface public void look(String bg, boolean dark) {
             runOnUiThread(() -> {
                 int c;

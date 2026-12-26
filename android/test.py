@@ -18,7 +18,7 @@ def find(pat, wait=30):
         time.sleep(1)
 def tap(pat, wait=30):
     f = find(pat, wait)
-    if not f: shot('fail'); print('못 찾음:', pat, nodes()); print(adb('logcat', '-d', '-t', '150', '*:E')); sys.exit(1)
+    if not f: shot('fail'); print('못 찾음:', pat, nodes()); print(adb('logcat', '-d', '-t', '4000', 'chromium:V', 'AndroidRuntime:E', '*:S')[-6000:]); sys.exit(1)
     b = f[1]; adb('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1.5)
 for _ in range(60):
     if '1 received' in adb('shell', 'ping', '-c', '1', '-W', '1', 'polestar1318-sys.github.io'): break
@@ -29,8 +29,12 @@ state = {'shifts': [{'id': 'a', 'name': '주간', 'short': '주', 'color': '#f5a
          'pattern': ['c', 'c', 'd', 'a', 'a', 'd'], 'anchor': day, 'overrides': {}, 'marks': {}, 'notes': {}, 'setup': True, 'theme': 'sky', 'look': 'light'}
 d = base64.urlsafe_b64encode(json.dumps(state, ensure_ascii=False).encode()).decode().rstrip('=')
 print(adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', f'shiftapp://import?d={d}', 'kr.shiftapp'))
-tap(r'^(OK|확인)$', 60); time.sleep(4); shot('1_app')
-if not find(r'^야간$', 20): shot('fail'); print('옮긴 근무가 안 보임', nodes()); sys.exit(1)
+def fail(m): shot('fail'); print(m, nodes()); print(adb('logcat', '-d', '-t', '4000', 'chromium:V', 'AndroidRuntime:E', '*:S')[-6000:]); sys.exit(1)
+if not find(r'2일 뒤', 60): fail('옮긴 근무가 안 보임')
+shot('1_app')
+print('두 번째 옮기기:', adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', f'shiftapp://import?d={d}', 'kr.shiftapp'))
+tap(r'^바꾸기$'); time.sleep(3)
+if not find(r'2일 뒤', 20): fail('두 번째 옮기기 실패')
 tap(r'^설정$'); shot('2_set')
 for _ in range(6):
     if find(r'지역 고르기', 1): break

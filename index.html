@@ -429,6 +429,13 @@ details .card{box-shadow:none;border-radius:0}
     </div>
   </div>
 </div>
+<div class="scrim" id="ask" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="askT">
+    <h3 id="askT">가져온 내용으로 바꿀까요?</h3>
+    <p class="hint">지금 있는 근무와 메모는 지워지고, 가져온 내용으로 바뀌어요.</p>
+    <div class="row"><button class="btn" id="askNo">취소</button><button class="btn primary" id="askOk">바꾸기</button></div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
@@ -676,9 +683,13 @@ details .card{box-shadow:none;border-radius:0}
   function importState(x){
     var d=JSON.parse(x), ok=function(id){return typeof id==='string'&&/^[a-z0-9]{1,20}$/.test(id)};
     if(!d||!Array.isArray(d.shifts)||!d.shifts.length||typeof d.anchor!=='number'||!Array.isArray(d.pattern)||!d.shifts.every(function(s){return s&&ok(s.id)})) throw 0;
-    if(!confirm('지금 근무와 메모를 가져온 내용으로 바꿀까요?')) return;
-    if(!save()) return;
-    d.setup=true; localStorage.setItem(KEY,JSON.stringify(d)); location.reload();
+    var go=function(){
+      if(!save()) return;
+      d.setup=true; localStorage.setItem(KEY,JSON.stringify(d)); if(NA) NA.doneImport(); location.reload();
+    };
+    if(!S.setup){go();return}
+    $('#askOk').onclick=go; $('#askNo').onclick=function(){$('#ask').hidden=true; if(NA) NA.doneImport()};
+    $('#ask').hidden=false;
   }
 
   /* ---------- 홈 화면 위젯 ---------- */
@@ -692,7 +703,7 @@ details .card{box-shadow:none;border-radius:0}
       if($('#wCity').value===''){toast('날씨 지역을 먼저 골라 주세요');return}
       toNative(); if(!NA.addWidget()) toast('홈 화면을 길게 눌러 위젯 → 근무표를 고르세요');
     });
-    window.shiftImport=function(){var d=NA.takeImport(); if(d) try{importState(b64d(d))}catch(e){toast('옮길 내용을 읽을 수 없어요')}};
+    window.shiftImport=function(){var d=NA.takeImport(); if(d) try{importState(b64d(d))}catch(e){console.error('import',e);NA.doneImport();toast('옮길 내용을 읽을 수 없어요')}};
   }
   $('#wMove').addEventListener('click',function(){
     location.href='intent://import?d='+b64e(JSON.stringify(S))+'#Intent;scheme=shiftapp;package=kr.shiftapp;end';

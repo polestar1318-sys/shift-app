@@ -786,7 +786,7 @@ details .card{box-shadow:none;border-radius:0}
 
   /* ---------- 근무 알람 (갤럭시용 앱에서만) ----------
      s = 울릴 근무, next = 그 근무를 시작한 다음 날에 울림(야간 새벽·퇴근용). 실제로 울리는 일은 앱의 Alarms.java 가 한다 */
-  var ALARM_READY=false, almEd=null, almS=null;
+  var ALARM_READY=true, almEd=null, almS=null;
   function hm(a){return (a.h<12?'오전 ':'오후 ')+(a.h%12||12)+':'+String(a.m).padStart(2,'0')}
   function almList(){
     S.alarms=(Array.isArray(S.alarms)?S.alarms:[]).filter(function(a){return a&&/^[a-z0-9]{1,20}$/.test(a.id)&&sh(a.s)&&a.h>=0&&a.h<24&&a.m>=0&&a.m<60});

@@ -1194,7 +1194,7 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
     try{navigator.clipboard.writeText(url).then(function(){toast('가족용 링크를 복사했어요. 가족에게만 보내세요')},fallback)}catch(e){fallback()}
   });
   $('#appCopy').addEventListener('click',function(){
-    var x='교대 근무 달력 앱 "쉼표"예요. 눌러서 설치하세요.\n'+new URL('start.html',here()).href, inp=$('#appUrl'); inp.value=x.replace('\n',' ');
+    var x='교대 근무 달력 앱 "쉼표"예요. 눌러서 설치하세요.\n'+'https://shwimpyo-app.github.io/', inp=$('#appUrl'); inp.value=x.replace('\n',' ');
     function fallback(){inp.hidden=false;inp.focus();inp.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){} toast(ok?'앱 링크를 복사했어요. 내 근무는 안 들어가요':'링크를 길게 눌러 복사하세요')}
     try{navigator.clipboard.writeText(x).then(function(){toast('앱 링크를 복사했어요. 내 근무는 안 들어가요')},fallback)}catch(e){fallback()}
   });

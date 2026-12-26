@@ -35,7 +35,8 @@ public class MainActivity extends Activity {
     private static final int PICK = 1, SAVE = 2, SOUND = 3;
     private WebView web;
     private ValueCallback<Uri[]> picker;
-    private volatile String pendingImport;
+    /** 화면이 다시 만들어져도(글꼴·언어·밝기 변경 등) 옮길 내용이 남도록 앱 전체에서 하나만 둔다 */
+    private static volatile String pendingImport;
     private String backupText;
     private boolean failed;
 

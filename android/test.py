@@ -31,6 +31,7 @@ state = {'shifts': [{'id': 'a', 'name': '주간', 'short': '주', 'color': '#f5a
          'pattern': ['c', 'c', 'd', 'a', 'a', 'd'], 'anchor': day, 'overrides': {}, 'marks': {}, 'notes': {}, 'setup': True, 'theme': 'sky', 'look': 'light'}
 d = base64.urlsafe_b64encode(json.dumps(state, ensure_ascii=False).encode()).decode().rstrip('=')
 print(adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', f'shiftapp://import?d={d}', 'kr.shiftapp'))
+adb('shell', 'settings', 'put', 'system', 'font_scale', '1.1'); time.sleep(.5); adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
 def fail(m): shot('fail'); print(m, nodes()); print(adb('logcat', '-d', '-t', '4000', 'chromium:V', 'AndroidRuntime:E', '*:S')[-6000:]); sys.exit(1)
 if not find(r'2일 뒤', 60): fail('옮긴 근무가 안 보임')
 shot('1_app')

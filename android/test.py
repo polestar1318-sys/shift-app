@@ -36,10 +36,7 @@ print('두 번째 옮기기:', adb('shell', 'am', 'start', '-a', 'android.intent
 tap(r'^바꾸기$'); time.sleep(3)
 if not find(r'2일 뒤', 20): fail('두 번째 옮기기 실패')
 tap(r'^설정$'); shot('2_set')
-for _ in range(6):
-    if find(r'지역 고르기', 1): break
-    adb('shell', 'input', 'swipe', '500', '1600', '500', '900', '400')
-tap(r'지역 고르기'); time.sleep(1); shot('3_city')
+tap(r'^날씨 지역$'); time.sleep(1); shot('3_city')
 for _ in range(3):
     if find(r'^(강릉)$', 1): break
     adb('shell', 'input', 'swipe', '500', '1600', '500', '1000', '400')

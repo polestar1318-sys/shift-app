@@ -221,8 +221,8 @@ details .card{box-shadow:none;border-radius:0}
 #p-home.other .top .label{color:var(--accent)}
 #p-home.other #calCard,#p-home.other #daysCard{background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
 #p-home.other #calCard{box-shadow:0 0 0 2px var(--accent)}
-#monBar{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;margin:0 0 8px;padding:6px 8px 6px 16px;border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink);font-size:16px}#monBar[hidden]{display:none}
-#monBar span{background:var(--surface);color:var(--accent);font-weight:700;border-radius:10px;padding:6px 12px}
+#monBar{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:34px;margin:0 0 6px;padding:3px 4px 3px 12px;border:0;border-radius:11px;background:var(--accent);color:var(--accent-ink);font-size:14px}#monBar[hidden]{display:none}
+#monBar span{background:var(--surface);color:var(--accent);font-weight:700;border-radius:8px;padding:3px 10px}
 #cal .cell.red .num{color:#e5484d}
 #cal .cell .hd{font-size:11px;line-height:1.2;max-width:100%;max-height:2.4em;overflow:hidden;color:var(--muted);text-align:center;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.5px}
 #cal .cell .hd.k0{color:#e5484d;font-weight:700}#cal .cell .hd.k1{color:var(--ink)}
@@ -1483,6 +1483,7 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
     if(R.fresh) return;
     fetch(DB+R.i+'/s.json').then(function(r){if(!r.ok) throw 0;return r.json()}).then(function(d){if(d===null&&ROOM===R&&!R.fresh){roomClear();toast('다른 폰에서 같이 보기를 껐어요')}}).catch(function(){wait(function(){if(ROOM===R) roomLost(R)},5000)});
   }
+  function viewName(){var w=VIEW.who; return !w?'가족 근무':/근무$/.test(w)?w:w+' 근무'}
   function roomGone(){$('#viewBar small').textContent='공유가 꺼졌어요'}
 
   /* 상대가 바꾼 것을 바로 받는다. 화면을 보고 있을 때만 이어 둔다 */
@@ -1526,7 +1527,7 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
       if(VIEW){$('#viewBar small').textContent='바로바로 바뀌는 달력'; if(s) return unlock(R.k,s).then(function(x){
         if(x===seen) return; var n=readView(x), first=!seen; localStorage.setItem(VKEY,x);
         if(first){location.reload();return}
-        seen=x; S=n; if(!THEMES[S.theme]) S.theme='sky'; $('#viewBar b').textContent=VIEW.who?VIEW.who+' 근무':'가족 근무'; renderAll(); toNative();
+        seen=x; S=n; if(!THEMES[S.theme]) S.theme='sky'; $('#viewBar b').textContent=viewName(); renderAll(); toNative();
       })}
     }).then(function(){roomPush()});
   }
@@ -1614,8 +1615,8 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
     try{navigator.clipboard.writeText(x).then(function(){toast('앱 링크를 복사했어요. 내 근무는 안 들어가요')},fallback)}catch(e){fallback()}
   });
   if(VIEW){
-    $('#viewBar').hidden=false; $('#openSet').hidden=true; $('#calTip span').textContent=ROOM?'휴무 · 날짜를 누르면 일정':'휴무';
-    $('#viewBar b').textContent=VIEW.who?VIEW.who+' 근무':'가족 근무';
+    $('#viewBar').hidden=false; $('#openSet').hidden=true; $('#summary').hidden=true; $('#calTip span').textContent=ROOM?'휴무 · 날짜를 누르면 일정':'휴무';
+    $('#viewBar b').textContent=viewName();
     $('#viewBar small').textContent=FEED?(seen?'저절로 바뀌는 달력':'불러오는 중이에요'):fmt(VIEW.day)+'에 보낸 달력';
     if(FEED&&FEED.r){if(!seen){$('#homeBody').style.display='none';$('#wiz').style.display='none'}}
     else if(FEED){

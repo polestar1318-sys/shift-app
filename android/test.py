@@ -51,7 +51,7 @@ def room(method, path='', obj=None):
 atexit.register(room, 'DELETE')
 day = (datetime.datetime.strptime(adb('shell', 'date', '+%Y-%m-%d').strip(), '%Y-%m-%d') - datetime.datetime(1970, 1, 1)).days
 state = {'shifts': [{'id': 'a', 'name': '주간', 'short': '주', 'color': '#f5a30a', 'off': False}, {'id': 'c', 'name': '야간', 'short': '야', 'color': '#5468e0', 'off': False}, {'id': 'd', 'name': '휴무', 'short': '휴', 'color': '#ee5d62', 'off': True}],
-         'pattern': ['c', 'c', 'd', 'a', 'a', 'd'], 'anchor': day, 'overrides': {}, 'marks': {}, 'notes': {str(day + 2): '교회'}, 'setup': True, 'theme': 'sky', 'look': 'light'}
+         'pattern': ['c', 'c', 'd', 'a', 'a', 'd'], 'anchor': day, 'overrides': {}, 'marks': {}, 'notes': {str(day + 2): '교회', str(day + 20): '치과 예약'}, 'setup': True, 'theme': 'sky', 'look': 'light'}
 room('PUT', '/s', {})
 room('PUT', '/e/testtest1', {'n': day, 'x': '병원 3시', 'c': 3, 'b': '엄마', 't': 1})
 d = base64.urlsafe_b64encode(json.dumps(dict(state, room={'i': rid, 'k': b64(rkey), 'm': False}), ensure_ascii=False).encode()).decode().rstrip('=')
@@ -96,6 +96,7 @@ g = find(r'일 일정 학교 행사', 40); shot('5_family')
 if not g: print('앱을 닫으면 새 일정을 못 받음', nodes()); sys.exit(1)
 print('같이 보는 일정:', g[0])
 if '28일 일정 교회' not in g[0] and '일 일정 교회' not in g[0]: print('앞날 메모가 없음'); sys.exit(1)
+if '다음 일정' not in g[0] or '치과 예약' not in g[0]: print('먼 날 메모가 없음'); sys.exit(1)
 # 위젯을 아래로 늘리면 가운데에 다가오는 일정이 나온다
 b = g[1]; cx = str((b[0] + b[2]) // 2); adb('shell', 'input', 'swipe', cx, str(b[3] - 60), cx, str(b[3] - 60), '1500'); time.sleep(1.5); shot('5_resize')
 adb('shell', 'input', 'swipe', cx, str(b[3]), cx, str(b[3] + 620), '1500'); time.sleep(2); adb('shell', 'input', 'keyevent', 'HOME'); time.sleep(2)

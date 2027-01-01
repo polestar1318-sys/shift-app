@@ -213,17 +213,20 @@ public class ShiftWidget extends AppWidgetProvider {
         Painter(Context c, int w, int h, StringBuilder say) {
             float den = Math.min(c.getResources().getDisplayMetrics().density, 3f);
             float s = Math.max(.72f, Math.min(1.3f, Math.min(w / 330f, h >= 140 ? h / 190f : h / 92f)));
+            SharedPreferences pf = prefs(c);
+            try { st = new JSONObject(pf.getString("state", "{}")); } catch (Exception e) { st = new JSONObject(); }
+            try { evs = new JSONObject(pf.getString("ev", "{}")); } catch (Exception e) { evs = new JSONObject(); }
+            // 아래 며칠 칸에 안 들어가는 먼 날의 일정·메모가 있으면, 크게 늘리지 않은 위젯에서도 한 줄을 끼운다 (그만큼 글자를 조금 줄인다)
+            int today = (int) LocalDate.now().toEpochDay(), far = 0;
+            if (h >= 140 && h / s < 237) for (int n = today + (w / s >= 300 ? 7 : 6); n <= today + 60 && far == 0; n++) if (plans(n) != null) far = n;
+            if (far > 0) s = Math.max(.65f, Math.min(s, h / 212f));
             d = den * s;
             bmp = Bitmap.createBitmap(Math.round(w * den), Math.round(h * den), Bitmap.Config.ARGB_8888);
             cv = new Canvas(bmp);
             float W = w / s, H = h / s;
-            SharedPreferences pf = prefs(c);
-            try { st = new JSONObject(pf.getString("state", "{}")); } catch (Exception e) { st = new JSONObject(); }
-            try { evs = new JSONObject(pf.getString("ev", "{}")); } catch (Exception e) { evs = new JSONObject(); }
             palette(c);
             p.setColor(bg);
             cv.drawRoundRect(0, 0, bmp.getWidth(), bmp.getHeight(), 24 * den, 24 * den, p);
-            int today = (int) LocalDate.now().toEpochDay();
             JSONObject t = st.optBoolean("setup") ? shift(today) : null;
             if (t == null) {
                 text("앱을 열어 근무를 맞춰 주세요", W / 2, H / 2 + 5, 16, ink, true, Paint.Align.CENTER);
@@ -305,14 +308,26 @@ public class ShiftWidget extends AppWidgetProvider {
                 say.append(", 오늘 ").append(hd.optString(0));
             }
             if (!strip) return;
-            float top = Math.max(y + 80, H - 96);
+            float top = Math.max(y + (far > 0 ? 102 : 80), H - 96);
             // 위젯을 크게 늘려 가운데가 비면 다가오는 일정을 적는다
-            int rows = (int) ((top - y - 80 - 24) / 23), used = 0;
+            int rows = far > 0 ? 0 : (int) ((top - y - 80 - 24) / 23), used = 0;
+            if (far > 0) {
+                LocalDate dt = LocalDate.ofEpochDay(far);
+                JSONArray a = plans(far).optJSONArray(0);
+                String when = dt.getMonthValue() + "/" + dt.getDayOfMonth() + " " + WD[dt.getDayOfWeek().getValue() - 1];
+                float ly = (y + 74 + top) / 2 + 5, fx = x + width(when, 13, false) + 8;
+                text(when, x, ly, 13, muted, false, Paint.Align.LEFT);
+                p.setColor(parse(a.optString(1), muted));
+                cv.drawCircle((fx + 4) * d, (ly - 4.5f) * d, 4 * d, p);
+                String more = plans(far).length() > 1 ? " +" + (plans(far).length() - 1) : "";
+                text(fit(a.optString(0), 13, W - 18 - fx - 13 - width(more, 13, false)) + more, fx + 13, ly, 13, ink, false, Paint.Align.LEFT);
+                say.append(", 다음 일정 ").append(dt.getDayOfMonth()).append("일 ").append(a.optString(0));
+            }
             if (rows > 0) for (int n = today; n <= today + 60 && used < rows; n++) {
                 JSONArray a = plans(n);
                 LocalDate dt = LocalDate.ofEpochDay(n);
                 for (int i = 0; a != null && i < a.length() && used < rows; i++) {
-                    if (used == 0) text("다가오는 일정", x, y + 96, 12, muted, false, Paint.Align.LEFT);
+                    if (used == 0) text("다가오는 일정 · 메모", x, y + 96, 12, muted, false, Paint.Align.LEFT);
                     float ly = y + 118 + 23 * used++;
                     int ec = parse(a.optJSONArray(i).optString(1), muted);
                     if (i == 0) text(n == today ? "오늘" : dt.getMonthValue() + "/" + dt.getDayOfMonth() + " " + WD[dt.getDayOfWeek().getValue() - 1], x, ly, 14, muted, false, Paint.Align.LEFT);
@@ -386,7 +401,7 @@ public class ShiftWidget extends AppWidgetProvider {
             for (int i = 0; a != null && i < a.length(); i++) if (a.optJSONArray(i) != null) out.put(a.optJSONArray(i));
             JSONObject m = st.optJSONObject("notes");
             String note = m == null ? "" : m.optString("" + n).trim().replaceAll("\\s+", " ");
-            if (!note.isEmpty()) out.put(new JSONArray().put(note).put(""));
+            if (!note.isEmpty()) out.put(new JSONArray().put(note).put("#e0a800"));
             return out.length() == 0 ? null : out;
         }
         private JSONObject shift(int n) { return Shifts.at(st, n); }

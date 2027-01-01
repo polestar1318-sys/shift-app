@@ -83,11 +83,12 @@ shot('5_home')
 if not w: print('위젯이 안 보임', nodes()); print(adb('logcat', '-d', '-t', '200', '*:E')); sys.exit(1)
 print('위젯:', w)
 if '강릉' not in w[0]: print('날씨가 없음'); sys.exit(1)
-if not re.search('미세먼지 (좋음|보통|나쁨|최악) \\(.+ 측정소\\)', find(r'야간, 다음 휴무 2일 뒤', 5)[0]): print('측정소 미세먼지가 없음', find(r'야간, 다음 휴무 2일 뒤', 5)); sys.exit(1)
+if not re.search('미세먼지 (최고 좋음|좋음|양호|보통|나쁨|상당히 나쁨|매우 나쁨|최악) \\(.+ 측정소\\)', find(r'야간, 다음 휴무 2일 뒤', 5)[0]): print('측정소 미세먼지가 없음', find(r'야간, 다음 휴무 2일 뒤', 5)); sys.exit(1)
 print('위젯 전체:', find(r'야간, 다음 휴무 2일 뒤', 5)[0])
 md = adb('shell', 'date', '+%m%d').strip()
 if '1226' <= md <= '1231' and '1일 새해 첫날' not in find(r'야간, 다음 휴무 2일 뒤', 5)[0]: print('위젯에 공휴일이 없음', w); sys.exit(1)
 if '오늘 일정 병원 3시' not in find(r'야간, 다음 휴무 2일 뒤', 5)[0]: print('위젯에 같이 보는 일정이 없음'); sys.exit(1)
+if not find(r'^네이버 날씨 열기$', 5): print('날씨 단추가 없음', nodes()); sys.exit(1)
 # 앱을 닫아 둔 채 가족이 새 일정을 넣으면 위젯이 스스로 받아 와야 한다
 adb('shell', 'am', 'kill', 'kr.shiftapp'); room('PUT', '/e/testtest2', {'n': day + 1, 'x': '학교 행사', 'c': 2, 'b': '엄마', 't': 2})
 adb('root'); time.sleep(3); adb('wait-for-device')   # 위젯 받는 곳은 밖에 열려 있지 않아 관리자 권한으로 부른다

@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ImageView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/img"
-    android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"
-    android:contentDescription="@string/widget" />
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/img" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitCenter" android:contentDescription="@string/widget" />
+    <!-- 오른쪽 위 날씨 자리만 덮는 보이지 않는 단추 -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:weightSum="100">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="42" android:gravity="end" android:weightSum="100">
+            <TextView android:id="@+id/wx" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="42" android:contentDescription="@string/naver" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

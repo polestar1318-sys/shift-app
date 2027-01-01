@@ -15,6 +15,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Bundle;
 import android.widget.RemoteViews;
 import java.io.ByteArrayOutputStream;
@@ -142,13 +143,20 @@ public class ShiftWidget extends AppWidgetProvider {
         } catch (Exception e) { return false; }
     }
 
-    /** 우리나라 등급. 미세먼지와 초미세먼지 가운데 나쁜 쪽. 0 좋음 1 보통 2 나쁨 3 최악(매우나쁨) */
+    /**
+     * 미세미세 앱과 같은 8단계. 미세먼지와 초미세먼지 가운데 나쁜 쪽.
+     * 앞의 네 경계(보통까지)는 2027-01-01 미세미세 공개 지도의 전국 측정소 값과 맞춰 보았다.
+     * 나쁨 위의 경계는 그날 그만큼 나쁜 곳이 없어 WHO 중간 목표(75·100·150, 37·50·75)로 두었다.
+     */
+    static final int[] P10 = {10, 22, 35, 45, 75, 100, 150}, P25 = {5, 9, 12, 15, 37, 50, 75};
     static int dust(float pm10, float pm25) {
-        int a = Math.round(pm10), b = Math.round(pm25);
-        return Math.max(a <= 30 ? 0 : a <= 80 ? 1 : a <= 150 ? 2 : 3, b <= 15 ? 0 : b <= 35 ? 1 : b <= 75 ? 2 : 3);
+        int a = 0, b = 0;
+        while (a < 7 && Math.round(pm10) > P10[a]) a++;
+        while (b < 7 && Math.round(pm25) > P25[b]) b++;
+        return Math.max(a, b);
     }
-    static final String[] DUST = {"좋음", "보통", "나쁨", "최악"};
-    static final int[] DUST_C = {0xff2f80ed, 0xff1f9d61, 0xffe8790c, 0xffe5484d};
+    static final String[] DUST = {"최고 좋음", "좋음", "양호", "보통", "나쁨", "상당히 나쁨", "매우 나쁨", "최악"};
+    static final int[] DUST_C = {0xff2472dc, 0xff1a86d0, 0xff0a9aa8, 0xff3a9a3e, 0xffe8790c, 0xffe65100, 0xffdc3a36, 0xff8a8f99};
 
     private static boolean fetchWeather(Context c) {
         SharedPreferences p = prefs(c);
@@ -178,6 +186,10 @@ public class ShiftWidget extends AppWidgetProvider {
             v.setImageViewBitmap(R.id.img, new Painter(c, Math.min(w, 700), Math.min(h, 500), say).bmp);
             v.setContentDescription(R.id.img, say.toString());
             v.setOnClickPendingIntent(R.id.img, PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class).setAction(Intent.ACTION_MAIN), PendingIntent.FLAG_IMMUTABLE));
+            // 날씨 쪽을 누르면 네이버에서 그 지역 날씨를 연다. 지역을 안 골랐으면 앱을 연다
+            String city = prefs(c).getString("city", "");
+            v.setOnClickPendingIntent(R.id.wx, PendingIntent.getActivity(c, 2, city.isEmpty() ? new Intent(c, MainActivity.class).setAction(Intent.ACTION_MAIN)
+                : new Intent(Intent.ACTION_VIEW, Uri.parse("https://search.naver.com/search.naver?query=" + Uri.encode(city + " 날씨"))), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
             m.updateAppWidget(id, v);
         }
     }
@@ -246,7 +258,8 @@ public class ShiftWidget extends AppWidgetProvider {
             StringBuilder stn = new StringBuilder();
             double[] real = measured(pf, stn);
             int air = real != null ? dust((float) real[0], (float) real[1]) : pf.contains("pm10") && Math.abs(System.currentTimeMillis() - pf.getLong("dtime", 0)) < 3 * 3600000L ? dust(pf.getFloat("pm10", 0), pf.getFloat("pm25", 0)) : -1;
-            float size = 31, wide = air < 0 ? W * .5f : Math.min(W * .5f, W - 40 - 100 - 56);
+            float aw = air < 0 ? 0 : Math.max(width("미세먼지", 10.5f, false), width(DUST[air], DUST[air].length() > 3 ? 12 : 14, true));
+            float size = 31, wide = air < 0 ? W * .5f : Math.min(W * .5f, W - 40 - 110 - aw);
             while (size > 14 && width(name, size, true) > wide) size -= 1;
             text(name, x, y + 64, size, tint(color(t), .62f, ink), true, Paint.Align.LEFT);
             boolean off = t.optBoolean("off");
@@ -294,9 +307,9 @@ public class ShiftWidget extends AppWidgetProvider {
                 float ix = r - width(temp, 31, true) - 24;
                 weather(icon(code, cur == null || cur.optInt("is_day", 1) == 1), ix, y + 53, 15);
                 if (air >= 0) {
-                    float ax = ix - 27 - width("미세먼지", 10.5f, false) / 2;
+                    float ax = ix - 25 - aw / 2;
                     text("미세먼지", ax, y + 46, 10.5f, muted, false, Paint.Align.CENTER);
-                    text(DUST[air], ax, y + 62, 14, DUST_C[air], true, Paint.Align.CENTER);
+                    text(DUST[air], ax, y + 62, DUST[air].length() > 3 ? 12 : 14, DUST_C[air], true, Paint.Align.CENTER);
                 }
                 if (k >= 0) text(num(day, "temperature_2m_min", k) + "° / " + num(day, "temperature_2m_max", k) + "°   비 " + num(day, "precipitation_probability_max", k) + "%", r, y + 86, 12.5f, muted, false, Paint.Align.RIGHT);
                 say.append(", ").append(city).append(' ').append(word(code)).append(' ').append(temp);

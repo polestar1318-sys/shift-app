@@ -245,6 +245,13 @@ details .card{box-shadow:none;border-radius:0}
 #cal .cell.today .num{background:var(--accent);color:var(--accent-ink);font-weight:700}
 #cal .cell .pill{height:32px;width:100%;border-radius:10px}
 #cal .cell.ovr::after{top:6px;right:6px}
+#cal .cell{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;justify-content:flex-start}
+#cal .cell.rest .num{background:color-mix(in srgb,#e5484d 24%,var(--surface));color:color-mix(in srgb,#e5484d 80%,var(--ink));font-weight:700}
+#cal .cell.today.rest .num{background:#e5484d;color:#fff}
+#cal .cell .wk{font-size:13px;line-height:20px;font-weight:700;white-space:nowrap;padding:0 5px;border-radius:7px;background:color-mix(in srgb,var(--c) 18%,var(--surface));color:color-mix(in srgb,var(--c) 58%,var(--ink))}
+#cal .cell .memo{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;width:100%;padding:2px;border-radius:6px;background:color-mix(in srgb,#f5c518 26%,var(--surface));color:var(--ink);font-weight:500;text-align:center;word-break:break-all;letter-spacing:-.5px}
+#calTip{display:flex;align-items:center;justify-content:center;gap:6px;margin:8px 0 0;font-size:13px}#calTip i{width:14px;height:14px;border-radius:50%;background:color-mix(in srgb,#e5484d 34%,var(--surface))}
+#sheet.only #sheetOpts,#sheet.only #evBox,#sheet.only #sheetReset{display:none}
 #calCard .stats{border-top:1px solid var(--line);margin:12px 8px 0;padding:14px 0 0;gap:14px}
 .stat{font-size:15px}
 .sheet{border:0;border-radius:26px 26px 0 0;padding:22px 18px 26px}
@@ -310,6 +317,7 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
       <div class="card" id="calCard">
         <button id="monBar" data-nav="today" hidden><b></b><span>이번 달로</span></button>
         <div class="grid" id="cal"></div>
+        <p class="hint" id="calTip"><i></i><span>휴무 · 날짜를 길게 누르면 메모</span></p>
         <div class="stats" id="stats"></div>
       </div>
       <div class="card" id="daysCard" hidden><h2 id="daysT"></h2><ul id="days"></ul></div>
@@ -767,17 +775,26 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
   }
 
   /* ---------- 달력 ---------- */
+  function wkName(s){return s.name.length<=3?s.name:s.short}
   function renderCal(el,mode){
     var first=dn(vy,vm,1), w0=fromDn(first).w, dim=new Date(vy,vm+1,0).getDate();
     var html=WD.map(function(w,i){return '<div class="wd'+(i===0?' sun':i===6?' sat':'')+'">'+w+'</div>'}).join('');
     for(var i=0;i<w0;i++) html+='<div class="cell empty"></div>';
+    /* 근무 이름은 그 주 첫 근무일과 근무가 바뀐 날에만, 휴무는 날짜에 빨간 동그라미로만 보여 준다 */
+    var offs=S.shifts.filter(function(x){return x.off}), prev=null;
     for(var d=1;d<=dim;d++){
       var n=first+d-1, w=(w0+d-1)%7, s=null, nt=mode==='view'&&S.notes[n], cls='cell'+(w===0?' sun':w===6?' sat':''), hs=mode==='view'?hol(n):[];
       if(hs.length&&hs[0].k===0) cls+=' red';
       if(mode==='view'){ s=shiftAt(n); if(S.overrides[n]) cls+=' ovr'; }
       else { var mid=S.marks[n]; s=mid?sh(mid):null; }
       if(n===todayN) cls+=' today';
-      html+='<button class="'+cls+'" data-n="'+n+'" aria-label="'+(vm+1)+'월 '+d+'일'+(s?' '+esc(s.name):'')+(hs.length?', '+esc(holTxt(n)):'')+(nt?', 메모 있음':'')+(mode==='view'&&EVD[n]?', 일정 '+EVD[n].length+'개':'')+'"><span class="num">'+d+'</span>'+(s?pill(s):'')+(mode==='view'?evCell(n):'')+(hs.length?'<span class="hd k'+hs[0].k+'">'+esc(holName(hs[0]))+'</span>':'')+(nt?'<span class="memo">'+esc(nt)+'</span>':'')+'</button>';
+      if(w===0) prev=null;
+      var lab=s?pill(s):'';
+      if(mode==='view'&&s){
+        if(s.off){cls+=' rest'; lab=s===offs[0]?'':'<span class="wk" style="--c:'+esc(s.color)+'">'+esc(wkName(s))+'</span>'}
+        else {lab=s.id===prev?'':'<span class="wk" style="--c:'+esc(s.color)+'">'+esc(wkName(s))+'</span>'; prev=s.id}
+      }
+      html+='<button class="'+cls+'" data-n="'+n+'" aria-label="'+(vm+1)+'월 '+d+'일'+(s?' '+esc(s.name):'')+(hs.length?', '+esc(holTxt(n)):'')+(nt?', 메모 있음':'')+(mode==='view'&&EVD[n]?', 일정 '+EVD[n].length+'개':'')+'"><span class="num">'+d+'</span>'+lab+(mode==='view'?evCell(n):'')+(hs.length?'<span class="hd k'+hs[0].k+'">'+esc(holName(hs[0]))+'</span>':'')+(nt?'<span class="memo">'+esc(nt)+'</span>':'')+'</button>';
     }
     el.innerHTML=html; if(mode==='view') renderDays();
   }
@@ -1108,8 +1125,12 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
   /* ---------- 근무표: 하루 변경 ---------- */
   $('#cal').addEventListener('click',function(e){
     var c=e.target.closest('.cell[data-n]'); if(!c) return;
-    if(VIEW&&!ROOM){var vn=[holTxt(Number(c.dataset.n)),S.notes[c.dataset.n]].filter(Boolean).join(' / '); if(vn) toast(vn); return}
-    sheetN=Number(c.dataset.n);
+    openDay(Number(c.dataset.n),false);
+  });
+  /* only = 길게 눌렀을 때. 메모 칸만 보여 준다 (가족 화면에서는 일정 칸) */
+  function openDay(n,only){
+    if(VIEW&&!ROOM){var vn=[holTxt(n),S.notes[n]].filter(Boolean).join(' / '); if(vn) toast(vn); return}
+    sheetN=n; $('#sheet').classList.toggle('only',!!only&&!VIEW);
     var o=fromDn(sheetN), cur=shiftAt(sheetN);
     $('#sheetTitle').textContent=(o.m+1)+'월 '+o.d+'일 ('+WD[o.w]+')';
     $('#sheetDay').textContent=holTxt(sheetN); $('#sheetDay').hidden=!holTxt(sheetN); $('#sheetDay').className='hint'+(isRed(sheetN)?' r':'');
@@ -1120,7 +1141,24 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
     if(VIEW) $('#vNow').innerHTML='<b>'+esc(cur?cur.name:'근무 없음')+'</b>'+(S.notes[sheetN]?'<br>'+esc(S.notes[sheetN]):'');
     evSel=null; $('#evIn').value=''; $('#evBox').hidden=false; $('#evHow').hidden=shared(); $('#memo').placeholder=!ROOM||!ROOM.m?'나만 보는 메모 (예: 잔업 2시간)':'메모 (예: 병원 3시, 잔업 2시간)'; $('#memo').setAttribute('aria-label',!ROOM||!ROOM.m?'나만 보는 메모':'메모'); renderEv();
     openLayer('sheet');
-  });
+  }
+  /* 날짜를 길게 누르면 바로 메모를 쓴다. 손을 뗄 때 생기는 누름은 버려야 창이 도로 닫히지 않는다 */
+  (function(){
+    var cal=$('#cal'), t=0, x=0, y=0, held=false, until=0;
+    function stop(){clearTimeout(t); t=0}
+    function focusIn(){var i=$(VIEW?'#evIn':'#memo'); if($('#sheet').hidden) return; i.focus(); if(i.setSelectionRange) i.setSelectionRange(i.value.length,i.value.length)}
+    cal.addEventListener('pointerdown',function(e){
+      var c=e.target.closest('.cell[data-n]'); stop(); held=false; until=0; if(!c||!e.isPrimary||e.button) return;
+      x=e.clientX; y=e.clientY;
+      t=setTimeout(function(){t=0; held=true; tx=null; openDay(Number(c.dataset.n),true)},450);
+    });
+    document.addEventListener('pointermove',function(e){if(t&&Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>12) stop()});
+    document.addEventListener('pointercancel',stop);
+    document.addEventListener('pointerup',function(){stop(); if(held){held=false; until=Date.now()+400; focusIn()}});
+    cal.addEventListener('touchend',function(e){if((held||Date.now()<until)&&e.cancelable) e.preventDefault(); if(held||Date.now()<until) focusIn()},{passive:false});
+    document.addEventListener('click',function(e){if(held||Date.now()<until){e.preventDefault();e.stopPropagation()}},true);
+    cal.addEventListener('contextmenu',function(e){if(e.target.closest('.cell[data-n]')) e.preventDefault()});
+  })();
   function flushMemo(){
     if(sheetN===null) return; evAdd(true); if(VIEW){sheetN=null;return} var v=$('#memo').value.trim(), old=S.notes[sheetN]||'';
     if(v!==old){if(v) S.notes[sheetN]=v; else delete S.notes[sheetN]; save(); renderSummary(); renderCal($('#cal'),'view')}
@@ -1571,7 +1609,7 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
     try{navigator.clipboard.writeText(x).then(function(){toast('앱 링크를 복사했어요. 내 근무는 안 들어가요')},fallback)}catch(e){fallback()}
   });
   if(VIEW){
-    $('#viewBar').hidden=false; $('#openSet').hidden=true;
+    $('#viewBar').hidden=false; $('#openSet').hidden=true; $('#calTip span').textContent=ROOM?'휴무 · 날짜를 누르면 일정':'휴무';
     $('#viewBar b').textContent=VIEW.who?VIEW.who+' 근무':'가족 근무';
     $('#viewBar small').textContent=FEED?(seen?'저절로 바뀌는 달력':'불러오는 중이에요'):fmt(VIEW.day)+'에 보낸 달력';
     if(FEED&&FEED.r){if(!seen){$('#homeBody').style.display='none';$('#wiz').style.display='none'}}

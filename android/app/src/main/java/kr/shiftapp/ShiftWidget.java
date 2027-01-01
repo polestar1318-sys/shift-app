@@ -215,7 +215,7 @@ public class ShiftWidget extends AppWidgetProvider {
     }
 
     static class Painter {
-        static final int RED = 0xffe0555b, REST = 0xffec6a70;
+        private int RED = 0xffea6a66, REST = 0xffffb4ae;
         private final Typeface medium, heavy;
         final Bitmap bmp;
         private final Canvas cv;
@@ -260,8 +260,7 @@ public class ShiftWidget extends AppWidgetProvider {
             int air = real != null ? dust((float) real[0], (float) real[1]) : pf.contains("pm10") && Math.abs(System.currentTimeMillis() - pf.getLong("dtime", 0)) < 3 * 3600000L ? dust(pf.getFloat("pm10", 0), pf.getFloat("pm25", 0)) : -1;
             float size = 34;
             while (size > 14 && width(name, size, true) > W * .5f - 12) size -= 1;
-            text(name, x - 1, y + 69, size, ink, true, Paint.Align.LEFT);
-            dot(x + width(name, size, true) + 7, y + 65, 3.6f, color(t));
+            text(name, x - 1, y + 69, size, tint(color(t), .62f, ink), true, Paint.Align.LEFT);
             boolean off = t.optBoolean("off");
             String nextT = "", nextV = "";
             for (int i = 1; i <= 60; i++) {
@@ -363,14 +362,19 @@ public class ShiftWidget extends AppWidgetProvider {
                 text(WD[wd - 1], cx, top + 10, 10.5f, red ? RED : muted, false, Paint.Align.CENTER);
                 text("" + dt.getDayOfMonth(), cx, top + 30, 15, red ? RED : ink, true, Paint.Align.CENTER);
                 if (isOff) {
-                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.4f * d); p.setColor(REST);
+                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.3f * d); p.setColor(REST);
                     cv.drawCircle(cx * d, (top + 25) * d, 12 * d, p);
                     p.setStyle(Paint.Style.FILL);
                 }
                 // 그냥 휴무는 동그라미로 충분하다. 연차처럼 따로 만든 휴무만 글자를 남긴다
                 boolean letter = sh != null && !(isOff && rest.equals(sh.optString("id"))), named = de != null || (ho != null && ho.optInt(1) <= 1);
-                if (letter) text(sh.optString("short"), cx, top + (named ? 46 : 48), named ? 11 : 12, tint(color(sh), .72f, ink), true, Paint.Align.CENTER);
-                float ny = top + (letter ? 57 : 50);
+                if (letter) {
+                    float ly = top + (named ? 46 : 48), hw = Math.max(12, width(sh.optString("short"), 11, true) / 2 + 6);
+                    p.setColor(tint(color(sh), .17f, bg));
+                    cv.drawRoundRect((cx - hw) * d, (ly - 11.5f) * d, (cx + hw) * d, (ly + 3.5f) * d, 7.5f * d, 7.5f * d, p);
+                    text(sh.optString("short"), cx, ly, 11, tint(color(sh), .62f, ink), true, Paint.Align.CENTER);
+                }
+                float ny = top + (letter ? 58.5f : 50);
                 if (de != null) {
                     String more = de.length() > 1 ? "+" + (de.length() - 1) : "", et = fit(de.optJSONArray(0).optString(0), 9.5f, cw - 4 - width(more, 9.5f, true), true) + more;
                     text(et, cx, ny, 9.5f, ink, true, Paint.Align.CENTER);
@@ -440,6 +444,7 @@ public class ShiftWidget extends AppWidgetProvider {
             String look = st.optString("look", "auto");
             boolean dark = "dark".equals(look) || (!"light".equals(look)
                 && (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
+            if (dark) { RED = 0xffff9c96; REST = 0xffb9716f; }
             JSONObject pal = st.optJSONObject("pal");
             JSONArray a = pal == null ? null : pal.optJSONArray(dark ? "d" : "l");
             if (a == null || a.length() < 7) return;
@@ -455,7 +460,7 @@ public class ShiftWidget extends AppWidgetProvider {
             for (int i = 0; a != null && i < a.length(); i++) if (a.optJSONArray(i) != null) out.put(a.optJSONArray(i));
             JSONObject m = st.optJSONObject("notes");
             String note = m == null ? "" : m.optString("" + n).trim().replaceAll("\\s+", " ");
-            if (!note.isEmpty()) out.put(new JSONArray().put(note).put("#e0a800"));
+            if (!note.isEmpty()) out.put(new JSONArray().put(note).put("#ffcf5c"));
             return out.length() == 0 ? null : out;
         }
         private JSONObject shift(int n) { return Shifts.at(st, n); }

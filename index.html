@@ -301,7 +301,6 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
 #iosCard ol{margin:8px 0 12px;padding-left:22px;font-size:16px}#iosCard li{margin-bottom:8px}#iosCard svg{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* 디자인 3: 한 가지 글꼴, 고른 간격, 가는 선 */
-@font-face{font-family:'Shwim';src:url(font3.woff2) format('woff2');font-weight:45 920;font-display:swap}
 :root{--font:'Shwim',system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;--rest:#ec6a70}
 body{letter-spacing:-.02em;-webkit-font-smoothing:antialiased}
 .card,#almRow{border-radius:24px;box-shadow:0 1px 1px rgba(25,32,56,.02),0 10px 30px -12px rgba(25,32,56,.10)}
@@ -404,6 +403,33 @@ body{background:var(--page)}
 /* 다른 달을 볼 때는 바탕을 옅게 물들여 이번 달과 헷갈리지 않게 한다 */
 #p-home.other #calCard{background:color-mix(in srgb,var(--accent) 6%,var(--page));border-radius:20px;padding-bottom:16px}#p-home.other #calHead{border-radius:20px 20px 0 0}#p-home.other #monBar{background:color-mix(in srgb,var(--accent) 10%,var(--page))}
 #viewBar{padding:6px 0 14px}
+
+/* 디자인 5: 둥근 글꼴과 파스텔 색으로 부드럽게 */
+@font-face{font-family:'ShwimR';src:url(round-r.woff2) format('woff2');font-weight:100 500;font-display:swap}
+@font-face{font-family:'ShwimR';src:url(round-b.woff2) format('woff2');font-weight:600 700;font-display:swap}
+@font-face{font-family:'ShwimR';src:url(round-e.woff2) format('woff2');font-weight:800 900;font-display:swap}
+:root{--font:'ShwimR',system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;--rest:#ffb4ae;--red:#ea6a66}
+:root[data-theme="dark"]{--rest:#b9716f;--red:#ff9c96}
+body{letter-spacing:-.01em}
+.card{border-radius:26px}.btn,.opt,.sheet textarea,.sheet input[type=text]{border-radius:20px}
+#p-home #summary{background:color-mix(in srgb,var(--c,var(--accent)) 13%,var(--page));border-radius:30px;padding:22px 24px 20px;margin:6px 0 12px}
+#summary .now b{font-size:44px;letter-spacing:-.03em;margin-left:0;line-height:1.25;color:color-mix(in srgb,var(--c,var(--accent)) 62%,var(--ink))}
+#summary .now b::after{display:none}
+#summary .now small,#summary .next small{color:color-mix(in srgb,var(--c,var(--accent)) 22%,var(--muted))}
+#summary .now .td.r,#days .r,#days strong,.hint.r{color:var(--red)}
+#summary .next{margin-top:14px}#summary .next div{font-weight:700}
+#almRow{border-radius:22px;min-height:54px;padding:6px 22px;margin-bottom:24px}
+#calHead .label{font-weight:800;font-size:21px}
+#cal .cell .num{font-weight:600}
+#cal .wd.sun,#cal .cell.sun .num,#cal .cell.red .num,#cal .cell .hd.k0{color:var(--red)}
+#cal .cell.today .num{background:var(--accent);color:var(--accent-ink);font-weight:800}
+#cal .cell.rest .num{box-shadow:inset 0 0 0 2.5px var(--rest)}
+#cal .cell.today.rest .num{box-shadow:0 0 0 2px var(--page),0 0 0 4.5px var(--rest)}
+#calTip i{width:13px;height:13px;box-shadow:inset 0 0 0 2.5px var(--rest)}
+#cal .cell .wk{min-width:30px;text-align:center;line-height:19px;padding:0 7px;border-radius:10px;font-size:11.5px;font-weight:700;background:color-mix(in srgb,var(--c) 17%,var(--page));color:color-mix(in srgb,var(--c) 62%,var(--ink))}
+#cal .cell .memo,#cal .cell .ev{font-weight:700}#cal .cell .memo::before{background:#ffcf5c}
+#monBar{border-radius:16px}#p-home.other #calCard{border-radius:28px}#p-home.other #calHead{border-radius:28px 28px 0 0}
+.toast{border-radius:22px}
 </style>
 </head>
 <body>
@@ -781,7 +807,7 @@ body{background:var(--page)}
   if(S.setup===undefined) S.setup=!!raw;
   /* 화면 색. c = 근무 종류 순서대로 칠할 색, o = 휴무 색, l/d = 밝은/어두운 화면의 [바탕, 카드, 글자, 흐린 글자, 선, 옅은 면, 강조] */
   var THEMES={
-    sky:{n:'맑은 파랑',c:['#f5a30a','#14a38b','#5468e0'],o:'#ee5d62',l:['#f4f6fb','#ffffff','#1c2333','#667089','#e6e9f1','#eef1f9','#4257d6'],d:['#10131b','#1a1f2b','#eceff7','#9ba5bb','#2b3242','#242b3b','#93a4ff']},
+    sky:{n:'맑은 파랑',c:['#f5a30a','#14a38b','#5468e0'],o:'#ee5d62',l:['#f5f5fc','#ffffff','#40445c','#777b93','#e9e9f4','#eeeffc','#6e7ee8'],d:['#191a26','#232535','#e9e9f5','#a3a5bd','#34364a','#2c2e42','#a5b0ff']},
     warm:{n:'따뜻한 베이지',c:['#dda92f','#6d9a78','#80699f'],o:'#cc4a5c',l:['#faf5ee','#fffdfa','#3b2e26','#84746a','#eee4d9','#f5ece1','#a8592c'],d:['#191512','#241f1a','#f5ece3','#b3a497','#3a322b','#312a23','#e9a878']},
     leaf:{n:'편안한 초록',c:['#dda312','#7d9c38','#2d7f97'],o:'#dd6257',l:['#f2f7f3','#ffffff','#1d2e27','#62756c','#e1eae4','#e9f2ec','#27774f'],d:['#0f1613','#19221d','#e8f1ec','#9ab0a5','#2a3730','#223029','#7fd0a5']},
     mono:{n:'깔끔한 흑백',c:['#a3a8b0','#7d8590','#2f3540'],o:'#e5484d',l:['#f7f7f8','#ffffff','#18191c','#6b6e75','#e8e8eb','#f0f0f2','#222428'],d:['#0e0e10','#1a1a1d','#f2f2f4','#a2a3a9','#2e2e33','#27272b','#e9e9ec']}

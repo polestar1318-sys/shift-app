@@ -250,6 +250,9 @@ details .card{box-shadow:none;border-radius:0}
 #cal .cell.today.rest .num{box-shadow:inset 0 0 0 2px #e5484d,inset 0 0 0 3.5px var(--soft)}
 #cal .cell .wk{font-size:13px;line-height:20px;font-weight:700;white-space:nowrap;padding:0 8px;border-radius:7px;background:color-mix(in srgb,var(--c) 18%,var(--surface));color:color-mix(in srgb,var(--c) 58%,var(--ink))}
 #cal .cell .memo{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;width:100%;padding:2px;border-radius:6px;background:color-mix(in srgb,#f5c518 26%,var(--surface));color:var(--ink);font-weight:500;text-align:center;word-break:break-all;letter-spacing:-.5px}
+/* 달 이름과 화살표는 달력 바로 위에 두고, 화면을 내려도 달력이 보이는 동안 위에 붙어 있는다 */
+#calHead{position:sticky;top:0;z-index:2;margin:-12px -8px 4px;padding:max(6px,env(safe-area-inset-top)) 8px 6px;background:inherit;border-radius:inherit}
+.top .app{flex:1;padding-left:6px;font-size:18px;font-weight:700;color:var(--muted)}
 #calTip{display:flex;align-items:center;justify-content:center;gap:6px;margin:8px 0 0;font-size:13px}#calTip i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 2px #e5484d}
 #sheet.only #sheetOpts,#sheet.only #evBox,#sheet.only #sheetReset{display:none}
 #calCard .stats{border-top:1px solid var(--line);margin:12px 8px 0;padding:14px 0 0;gap:14px}
@@ -302,10 +305,7 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
 <div class="wrap">
   <main id="p-home">
     <div class="top">
-      <span class="label"></span>
-      <button class="icon txt" data-nav="today">오늘</button>
-      <button class="icon" data-nav="-1" aria-label="이전 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <button class="icon" data-nav="1" aria-label="다음 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <span class="app">쉼표</span>
       <button class="icon" id="openSet" aria-label="설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
     </div>
     <div class="card" id="iosCard" hidden></div>
@@ -315,6 +315,12 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
       <div class="card" id="summary"></div>
       <button id="almRow" hidden><span>알람</span><small></small><b>›</b></button>
       <div class="card" id="calCard">
+        <div class="top" id="calHead">
+          <span class="label"></span>
+          <button class="icon txt" data-nav="today">오늘</button>
+          <button class="icon" data-nav="-1" aria-label="이전 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button class="icon" data-nav="1" aria-label="다음 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
         <button id="monBar" data-nav="today" hidden><b></b><span>이번 달로</span></button>
         <div class="grid" id="cal"></div>
         <p class="hint" id="calTip"><i></i><span>휴무 · 날짜를 길게 누르면 메모</span></p>

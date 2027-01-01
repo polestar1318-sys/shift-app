@@ -353,6 +353,57 @@ body{letter-spacing:-.02em;-webkit-font-smoothing:antialiased}
 .opt{border-color:transparent;background:var(--bg);border-radius:16px;min-height:54px;font-weight:600}.opt.sel{box-shadow:0 0 0 1.5px var(--accent) inset;background:var(--soft)}
 .mrow{min-height:68px}.mrow b{font-size:16px;font-weight:600}.mrow small{font-size:13px}.mrow i{font-size:20px}
 .toast{font-weight:600;border-radius:16px;padding:12px 18px}
+
+/* 디자인 4: 덜어 내기. 상자·그림자·선 대신 여백과 글자 크기로 나눈다 */
+:root{--page:var(--surface);--tile:var(--bg)}
+:root[data-theme="dark"]{--page:var(--bg);--tile:var(--surface)}
+body{background:var(--page)}
+.wrap{padding-left:20px;padding-right:20px}
+.card,#almRow,.stat{box-shadow:none}
+.card{background:var(--tile);border-radius:20px}
+.top{margin:2px 0 6px}.top .app{padding-left:0;font-size:17px;font-weight:700}
+.top .icon:last-child{margin-right:-12px}
+/* 오늘: 큰 글자 하나 */
+#p-home #summary{background:none;border-radius:0;margin:10px 0 22px;overflow:visible}
+#summary .now{padding:0}#summary .now small{font-size:15px;font-weight:500;color:var(--muted)}
+#summary .now b{font-size:52px;font-weight:800;line-height:1.16;letter-spacing:-.045em;margin:2px 0 0 -2px;color:var(--ink)}
+#summary .now b::after{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-left:8px;vertical-align:.08em}
+#summary .now .td{margin-top:4px;font-size:14px;font-weight:600}
+#summary .next{display:flex;gap:28px;margin:18px 0 0;padding:0}
+#summary .next div{background:none;padding:0;font-size:16px;font-weight:600}#summary .next small{font-size:13px;margin-bottom:2px}
+#summary .memo,#summary .evs{padding:12px 0 0;font-size:16px;font-weight:500}
+#almRow{background:var(--tile);border-radius:16px;min-height:50px;padding:6px 16px;margin-bottom:26px;font-size:15px}#almRow b{font-size:18px}
+/* 달력: 상자 없이 화면에 바로 */
+#p-home #calCard,#p-home.other #calCard{background:var(--page);box-shadow:none;border-radius:0;padding:0;margin:0 -8px 26px}
+#calHead{margin:0;padding:max(8px,env(safe-area-inset-top)) 0 8px 8px;border-radius:0}
+#calHead .label{padding-left:0;font-size:22px;font-weight:700}
+#calHead .icon.txt{background:none;color:var(--muted);font-weight:600;font-size:14px;padding:0 10px}
+#cal .wd{font-size:12px;font-weight:500;color:var(--muted);padding:4px 0 6px}#cal .wd.sun{color:#e0555b}#cal .wd.sat{color:var(--muted)}
+#cal .cell,#cal .cell.empty{border-top:0}
+#cal .cell{min-height:68px;padding:5px 2px}
+#cal .cell .num{font-size:16px;font-weight:500;min-width:32px;height:32px;line-height:32px;border-radius:16px}
+#cal .cell.sat .num{color:var(--ink)}#cal .cell.red .num{color:#e0555b}
+#cal .cell.today .num{background:var(--ink);color:var(--page);font-weight:700}
+#cal .cell.today.rest .num{box-shadow:0 0 0 2px var(--page),0 0 0 3.5px var(--rest)}
+#cal .cell .wk{background:none;padding:0;font-size:12.5px;font-weight:700;line-height:17px}
+#cal .cell .memo,#cal .cell .ev{background:none;padding:0;font-size:11px;font-weight:600;line-height:1.3}
+#cal .cell .memo{color:var(--ink)}#cal .cell .memo::before,#cal .cell .ev::before{content:'';display:block;width:4px;height:4px;border-radius:50%;margin:1px auto 3px;background:#e0a800}#cal .cell .ev::before{background:var(--e)}
+#cal .cell .ev{color:var(--ink)}
+#cal .cell.ovr::after{width:4px;height:4px;top:7px;right:5px;background:var(--muted)}
+#monBar{background:var(--tile);margin:0 8px 6px;width:calc(100% - 16px)}#monBar span{background:none;padding-right:8px}
+#calTip{margin-top:10px;color:var(--muted)}
+#calCard .stats{display:flex;justify-content:center;gap:20px;margin:10px 0 0}
+.stat{background:none;padding:0;gap:5px;font-size:13px}.stat .pill{background:none;min-width:0;padding:0;font-size:13px;height:auto}.stat b{font-size:15px}
+#p-home #daysCard,#p-home.other #daysCard{background:var(--tile);padding:18px 18px 8px}#days li{border:0;padding:7px 0}#days li.now,#days .now{background:none;margin:0;padding:7px 0}
+/* 창과 설정 */
+.sheet{background:var(--page)}.sheet textarea,.sheet input[type=text],.opt{background:var(--tile)}
+.btn{background:var(--tile);border-radius:14px}.card .btn:not(.primary){background:var(--page)}
+.mrow{border-color:color-mix(in srgb,var(--line) 60%,transparent)}
+.card .pick,.card .cand,.card .big button,.card select,.card input[type=text]{background:var(--page)}
+#calHead .icon:last-child{margin-right:-4px}
+/* 다른 달을 볼 때는 바탕을 옅게 물들여 이번 달과 헷갈리지 않게 한다 */
+#p-home.other #calCard{background:color-mix(in srgb,var(--accent) 6%,var(--page));border-radius:20px;padding-bottom:16px}#p-home.other #calHead{border-radius:20px 20px 0 0}#p-home.other #monBar{background:color-mix(in srgb,var(--accent) 10%,var(--page))}
+#viewBar{padding:6px 0 14px}
 </style>
 </head>
 <body>
@@ -743,8 +794,8 @@ body{letter-spacing:-.02em;-webkit-font-smoothing:antialiased}
     e.setAttribute('data-theme',dark?'dark':'light');
     ['--bg','--surface','--ink','--muted','--line','--soft','--accent'].forEach(function(k,i){e.style.setProperty(k,v[i])});
     e.style.setProperty('--accent-ink',dark?v[0]:'#ffffff');
-    var m=document.querySelector('meta[name=theme-color]'); if(m) m.content=v[0];
-    if(NA) NA.look(v[0],dark);
+    var m=document.querySelector('meta[name=theme-color]'); if(m) m.content=v[dark?0:1];
+    if(NA) NA.look(v[dark?0:1],dark);
   }
   mq.addEventListener('change',applyLook);
   function renderLook(){

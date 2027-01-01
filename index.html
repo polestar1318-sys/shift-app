@@ -246,11 +246,11 @@ details .card{box-shadow:none;border-radius:0}
 #cal .cell .pill{height:32px;width:100%;border-radius:10px}
 #cal .cell.ovr::after{top:6px;right:6px}
 #cal .cell{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;justify-content:flex-start}
-#cal .cell.rest .num{background:color-mix(in srgb,#e5484d 24%,var(--surface));color:color-mix(in srgb,#e5484d 80%,var(--ink));font-weight:700}
-#cal .cell.today.rest .num{background:#e5484d;color:#fff}
-#cal .cell .wk{font-size:13px;line-height:20px;font-weight:700;white-space:nowrap;padding:0 5px;border-radius:7px;background:color-mix(in srgb,var(--c) 18%,var(--surface));color:color-mix(in srgb,var(--c) 58%,var(--ink))}
+#cal .cell.rest .num{box-shadow:inset 0 0 0 2px #e5484d}
+#cal .cell.today.rest .num{box-shadow:inset 0 0 0 2px #e5484d,inset 0 0 0 3.5px var(--soft)}
+#cal .cell .wk{font-size:13px;line-height:20px;font-weight:700;white-space:nowrap;padding:0 8px;border-radius:7px;background:color-mix(in srgb,var(--c) 18%,var(--surface));color:color-mix(in srgb,var(--c) 58%,var(--ink))}
 #cal .cell .memo{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;width:100%;padding:2px;border-radius:6px;background:color-mix(in srgb,#f5c518 26%,var(--surface));color:var(--ink);font-weight:500;text-align:center;word-break:break-all;letter-spacing:-.5px}
-#calTip{display:flex;align-items:center;justify-content:center;gap:6px;margin:8px 0 0;font-size:13px}#calTip i{width:14px;height:14px;border-radius:50%;background:color-mix(in srgb,#e5484d 34%,var(--surface))}
+#calTip{display:flex;align-items:center;justify-content:center;gap:6px;margin:8px 0 0;font-size:13px}#calTip i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 2px #e5484d}
 #sheet.only #sheetOpts,#sheet.only #evBox,#sheet.only #sheetReset{display:none}
 #calCard .stats{border-top:1px solid var(--line);margin:12px 8px 0;padding:14px 0 0;gap:14px}
 .stat{font-size:15px}
@@ -775,7 +775,6 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
   }
 
   /* ---------- 달력 ---------- */
-  function wkName(s){return s.name.length<=3?s.name:s.short}
   function renderCal(el,mode){
     var first=dn(vy,vm,1), w0=fromDn(first).w, dim=new Date(vy,vm+1,0).getDate();
     var html=WD.map(function(w,i){return '<div class="wd'+(i===0?' sun':i===6?' sat':'')+'">'+w+'</div>'}).join('');
@@ -791,8 +790,8 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
       if(w===0) prev=null;
       var lab=s?pill(s):'';
       if(mode==='view'&&s){
-        if(s.off){cls+=' rest'; lab=s===offs[0]?'':'<span class="wk" style="--c:'+esc(s.color)+'">'+esc(wkName(s))+'</span>'}
-        else {lab=s.id===prev?'':'<span class="wk" style="--c:'+esc(s.color)+'">'+esc(wkName(s))+'</span>'; prev=s.id}
+        if(s.off){cls+=' rest'; lab=s===offs[0]?'':'<span class="wk" style="--c:'+esc(s.color)+'">'+esc(s.short)+'</span>'}
+        else {lab=s.id===prev?'':'<span class="wk" style="--c:'+esc(s.color)+'">'+esc(s.short)+'</span>'; prev=s.id}
       }
       html+='<button class="'+cls+'" data-n="'+n+'" aria-label="'+(vm+1)+'월 '+d+'일'+(s?' '+esc(s.name):'')+(hs.length?', '+esc(holTxt(n)):'')+(nt?', 메모 있음':'')+(mode==='view'&&EVD[n]?', 일정 '+EVD[n].length+'개':'')+'"><span class="num">'+d+'</span>'+lab+(mode==='view'?evCell(n):'')+(hs.length?'<span class="hd k'+hs[0].k+'">'+esc(holName(hs[0]))+'</span>':'')+(nt?'<span class="memo">'+esc(nt)+'</span>':'')+'</button>';
     }

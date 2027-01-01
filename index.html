@@ -299,6 +299,60 @@ details .card{box-shadow:none;border-radius:0}
 button,summary,.cell{touch-action:manipulation}
 input,select,textarea,.field input[type=text],.field input[type=date],.field input[type=number],.srow input[type=text]{font-size:max(16px,1em)}
 #iosCard ol{margin:8px 0 12px;padding-left:22px;font-size:16px}#iosCard li{margin-bottom:8px}#iosCard svg{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* 디자인 3: 한 가지 글꼴, 고른 간격, 가는 선 */
+@font-face{font-family:'Shwim';src:url(font3.woff2) format('woff2');font-weight:45 920;font-display:swap}
+:root{--font:'Shwim',system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;--rest:#ec6a70}
+body{letter-spacing:-.02em;-webkit-font-smoothing:antialiased}
+.card,#almRow{border-radius:24px;box-shadow:0 1px 1px rgba(25,32,56,.02),0 10px 30px -12px rgba(25,32,56,.10)}
+.icon svg{width:22px;height:22px;stroke-width:1.8}
+.top .app{font-size:20px;font-weight:800;color:var(--ink);letter-spacing:-.03em}
+/* 오늘 */
+#summary{background:linear-gradient(135deg,color-mix(in srgb,var(--c,var(--accent)) 24%,var(--surface)),color-mix(in srgb,var(--c,var(--accent)) 9%,var(--surface)))}
+#summary .now{padding:22px 22px 16px}
+#summary .now small{font-size:14px;font-weight:500}
+#summary .now b{font-size:36px;font-weight:800;letter-spacing:-.025em;line-height:1.25;margin-top:2px}
+#summary .next{border:0;margin:0 12px;padding:0 0 12px;gap:8px}
+#summary .next div{background:color-mix(in srgb,var(--surface) 72%,transparent);border-radius:16px;padding:11px 14px;font-size:16px;font-weight:700}
+#summary .next small{font-size:12.5px;font-weight:500;margin-bottom:1px}
+#summary .memo,#summary .evs{padding:0 22px 14px}
+#almRow{min-height:56px;padding:8px 20px;font-weight:600}#almRow small{font-weight:500}#almRow b{color:var(--muted);font-weight:500;font-size:20px}
+/* 달력 */
+#calCard{padding:12px 10px 18px}
+#calHead{margin:-12px -10px 2px;padding:max(10px,env(safe-area-inset-top)) 10px 6px 12px}
+#calHead .label{font-size:21px;font-weight:800;letter-spacing:-.04em}
+#calHead .icon.txt{font-size:13px;font-weight:700;min-width:0;height:30px;padding:0 12px;border-radius:15px;background:var(--soft);margin-right:2px}
+#calHead .icon{min-width:40px;height:40px}
+#calCard .grid{gap:0}
+#cal .wd{font-size:12px;font-weight:600;padding:4px 0 8px}
+#cal .cell{min-height:66px;border-radius:0;padding:7px 2px 6px;gap:3px;border-top:1px solid color-mix(in srgb,var(--line) 62%,transparent)}
+#cal .cell.today{background:transparent}
+#cal .cell .num{font-size:15px;font-weight:600;min-width:28px;height:28px;line-height:28px;border-radius:14px;letter-spacing:-.03em}
+#cal .cell.sun .num,#cal .cell.red .num{color:#e0555b}#cal .cell.sat .num{color:#5b86e5}
+#cal .cell.rest .num{box-shadow:inset 0 0 0 1.5px var(--rest)}
+#cal .cell.today .num{color:var(--accent-ink);font-weight:700}
+#cal .cell.today.rest .num{box-shadow:inset 0 0 0 1.5px var(--rest),inset 0 0 0 3.5px var(--surface)}
+#cal .cell .wk{font-size:11.5px;line-height:18px;padding:0 8px;border-radius:9px;background:color-mix(in srgb,var(--c) 15%,var(--surface))}
+#cal .cell .hd{font-size:10px;font-weight:600;line-height:1.3;white-space:nowrap;text-overflow:ellipsis;max-height:none}
+#cal .cell .hd.k0{color:#e0555b;font-weight:600}#cal .cell .hd.k1{color:var(--muted)}
+#cal .cell .memo,#cal .cell .ev{font-size:10.5px;line-height:1.3;font-weight:600;border-radius:6px;padding:2px 3px;letter-spacing:-.04em}
+#cal .cell .memo{background:color-mix(in srgb,#f2b90c 20%,var(--surface));color:color-mix(in srgb,#d9a400 30%,var(--ink))}
+#cal .cell.empty{border-top:1px solid color-mix(in srgb,var(--line) 62%,transparent)}
+#cal .cell.ovr::after{top:9px;right:7px;width:5px;height:5px}
+#calCard .stats{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;border:0;margin:10px 4px 0;padding:0}
+.stat{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--bg);border-radius:14px;padding:9px 4px;font-size:13px;color:var(--muted);font-weight:500}
+.stat b{font-size:16px;color:var(--ink);font-weight:700}.stat .pill{min-width:24px;height:22px;padding:0 6px;font-size:12px;border-radius:11px}
+#calTip{font-size:12px;margin:12px 0 0}#calTip i{width:12px;height:12px;box-shadow:inset 0 0 0 1.5px var(--rest)}
+#monBar{border-radius:12px;min-height:32px;font-size:13px;font-weight:600;background:var(--soft);color:var(--accent)}#monBar span{font-size:12.5px}
+#p-home.other #calCard{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent) 45%,transparent)}
+/* 아래 목록·창·설정 */
+#days li{padding:11px 0;font-size:14.5px;border-color:color-mix(in srgb,var(--line) 62%,transparent)}#days strong{font-weight:600}
+.card h2{font-size:16px;font-weight:700}.btn{border-radius:16px;min-height:50px}.btn.primary{font-weight:700}
+.sheet{border-radius:30px 30px 0 0;padding-top:26px}.sheet h3{font-size:21px;font-weight:800;letter-spacing:-.04em}
+.sheet textarea,.sheet input[type=text]{border-color:transparent;background:var(--bg);border-radius:16px;padding:14px}
+.opt{border-color:transparent;background:var(--bg);border-radius:16px;min-height:54px;font-weight:600}.opt.sel{box-shadow:0 0 0 1.5px var(--accent) inset;background:var(--soft)}
+.mrow{min-height:68px}.mrow b{font-size:16px;font-weight:600}.mrow small{font-size:13px}.mrow i{font-size:20px}
+.toast{font-weight:600;border-radius:16px;padding:12px 18px}
 </style>
 </head>
 <body>
@@ -801,6 +855,7 @@ input,select,textarea,.field input[type=text],.field input[type=date],.field inp
       }
       html+='<button class="'+cls+'" data-n="'+n+'" aria-label="'+(vm+1)+'월 '+d+'일'+(s?' '+esc(s.name):'')+(hs.length?', '+esc(holTxt(n)):'')+(nt?', 메모 있음':'')+(mode==='view'&&EVD[n]?', 일정 '+EVD[n].length+'개':'')+'"><span class="num">'+d+'</span>'+lab+(mode==='view'?evCell(n):'')+(hs.length?'<span class="hd k'+hs[0].k+'">'+esc(holName(hs[0]))+'</span>':'')+(nt?'<span class="memo">'+esc(nt)+'</span>':'')+'</button>';
     }
+    for(i=(w0+dim)%7;i&&i<7;i++) html+='<div class="cell empty"></div>';
     el.innerHTML=html; if(mode==='view') renderDays();
   }
   function renderLabels(){document.querySelectorAll('.mbar .label,.top .label').forEach(function(l){l.textContent=vy+'년 '+(vm+1)+'월'});

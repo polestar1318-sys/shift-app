@@ -13,6 +13,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.widget.RemoteViews;
@@ -182,13 +183,13 @@ public class ShiftWidget extends AppWidgetProvider {
     }
 
     static String icon(int code, boolean day) {
-        if (code == 0) return day ? "☀️" : "🌙";
-        if (code <= 2) return day ? "⛅" : "☁️";
-        if (code == 3) return "☁️";
-        if (code <= 48) return "🌫️";
-        if (code >= 95) return "⛈️";
-        if ((code >= 71 && code <= 77) || code == 85 || code == 86) return "❄️";
-        return "🌧️";
+        if (code == 0) return day ? "sun" : "moon";
+        if (code <= 2) return day ? "part" : "cloud";
+        if (code == 3) return "cloud";
+        if (code <= 48) return "fog";
+        if (code >= 95) return "bolt";
+        if ((code >= 71 && code <= 77) || code == 85 || code == 86) return "snow";
+        return "rain";
     }
     static String word(int code) {
         if (code == 0) return "맑음";
@@ -202,31 +203,34 @@ public class ShiftWidget extends AppWidgetProvider {
     }
 
     static class Painter {
-        static final int RED = 0xffe5484d;
+        static final int RED = 0xffe0555b, REST = 0xffec6a70, BLUE = 0xff5b86e5;
+        private final Typeface medium, heavy;
         final Bitmap bmp;
         private final Canvas cv;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         private final float d;
         private JSONObject st, evs;
-        private int bg = 0xffffffff, ink = 0xff1c2333, muted = 0xff667089, line = 0xffe6e9f1, accent = 0xff4257d6;
+        private int soft = 0xfff4f6fb, bg = 0xffffffff, ink = 0xff1c2333, muted = 0xff667089, accent = 0xff4257d6;
 
         Painter(Context c, int w, int h, StringBuilder say) {
+            medium = c.getResources().getFont(R.font.shwim_m);
+            heavy = c.getResources().getFont(R.font.shwim_b);
             float den = Math.min(c.getResources().getDisplayMetrics().density, 3f);
-            float s = Math.max(.72f, Math.min(1.3f, Math.min(w / 330f, h >= 140 ? h / 190f : h / 92f)));
+            float s = Math.max(.72f, Math.min(1.3f, Math.min(w / 330f, h >= 140 ? h / 200f : h / 92f)));
             SharedPreferences pf = prefs(c);
             try { st = new JSONObject(pf.getString("state", "{}")); } catch (Exception e) { st = new JSONObject(); }
             try { evs = new JSONObject(pf.getString("ev", "{}")); } catch (Exception e) { evs = new JSONObject(); }
             // 아래 며칠 칸에 안 들어가는 먼 날의 일정·메모가 있으면, 크게 늘리지 않은 위젯에서도 한 줄을 끼운다 (그만큼 글자를 조금 줄인다)
             int today = (int) LocalDate.now().toEpochDay(), far = 0;
-            if (h >= 140 && h / s < 237) for (int n = today + (w / s >= 300 ? 7 : 6); n <= today + 60 && far == 0; n++) if (plans(n) != null) far = n;
-            if (far > 0) s = Math.max(.65f, Math.min(s, h / 212f));
+            if (h >= 140 && h / s < 257) for (int n = today + (w / s >= 300 ? 7 : 6); n <= today + 60 && far == 0; n++) if (plans(n) != null) far = n;
+            if (far > 0) s = Math.max(.62f, Math.min(s, h / 222f));
             d = den * s;
             bmp = Bitmap.createBitmap(Math.round(w * den), Math.round(h * den), Bitmap.Config.ARGB_8888);
             cv = new Canvas(bmp);
             float W = w / s, H = h / s;
             palette(c);
             p.setColor(bg);
-            cv.drawRoundRect(0, 0, bmp.getWidth(), bmp.getHeight(), 24 * den, 24 * den, p);
+            cv.drawRoundRect(0, 0, bmp.getWidth(), bmp.getHeight(), 26 * den, 26 * den, p);
             JSONObject t = st.optBoolean("setup") ? shift(today) : null;
             if (t == null) {
                 text("앱을 열어 근무를 맞춰 주세요", W / 2, H / 2 + 5, 16, ink, true, Paint.Align.CENTER);
@@ -234,34 +238,33 @@ public class ShiftWidget extends AppWidgetProvider {
                 return;
             }
             boolean strip = h >= 140;
-            float x = 18, y = strip ? 14 : Math.max(8, (H - 76) / 2);
+            float x = 20, r = W - 20, y = strip ? 0 : Math.max(-11, (H - 108) / 2);
             LocalDate now = LocalDate.now();
-            String date = now.getMonthValue() + "월 " + now.getDayOfMonth() + "일 (" + WD[now.getDayOfWeek().getValue() - 1] + ")";
-            text(date, x, y + 13, 13, muted, false, Paint.Align.LEFT);
+            String date = now.getMonthValue() + "월 " + now.getDayOfMonth() + "일 " + WD[now.getDayOfWeek().getValue() - 1] + "요일";
+            text(date, x, y + 29, 12.5f, muted, false, Paint.Align.LEFT);
             String name = t.optString("name");
             StringBuilder stn = new StringBuilder();
             double[] real = measured(pf, stn);
             int air = real != null ? dust((float) real[0], (float) real[1]) : pf.contains("pm10") && Math.abs(System.currentTimeMillis() - pf.getLong("dtime", 0)) < 3 * 3600000L ? dust(pf.getFloat("pm10", 0), pf.getFloat("pm25", 0)) : -1;
-            float size = 30, wide = air < 0 ? W * .5f : Math.min(W * .5f, W - 36 - 100 - 56);
+            float size = 31, wide = air < 0 ? W * .5f : Math.min(W * .5f, W - 40 - 100 - 56);
             while (size > 14 && width(name, size, true) > wide) size -= 1;
-            text(name, x, y + 46, size, tint(color(t), .58f, ink), true, Paint.Align.LEFT);
+            text(name, x, y + 64, size, tint(color(t), .62f, ink), true, Paint.Align.LEFT);
             boolean off = t.optBoolean("off");
-            String next = "";
+            String nextT = "", nextV = "";
             for (int i = 1; i <= 60; i++) {
                 JSONObject n = shift(today + i);
-                if (n != null && n.optBoolean("off") != off) { next = (off ? "다음 출근 " : "다음 휴무 ") + (i == 1 ? "내일" : i + "일 뒤"); break; }
+                if (n != null && n.optBoolean("off") != off) { nextT = off ? "다음 출근" : "다음 휴무"; nextV = i == 1 ? "내일" : i + "일 뒤"; break; }
             }
             JSONArray te = plans(today);
-            say.append(date).append(' ').append(name).append(", ").append(next);
-            if (te == null) text(fit(next, 13, W * .55f), x, y + 68, 13, ink, false, Paint.Align.LEFT);
-            else {
+            say.append(date).append(' ').append(name).append(", ").append(nextT).append(' ').append(nextV);
+            if (te == null) {
+                text(nextT, x, y + 86, 12.5f, muted, false, Paint.Align.LEFT);
+                text(nextV, x + width(nextT, 12.5f, false) + 5, y + 86, 12.5f, ink, true, Paint.Align.LEFT);
+            } else {
                 StringBuilder all = new StringBuilder();
                 for (int i = 0; i < te.length(); i++) all.append(i > 0 ? ", " : "").append(te.optJSONArray(i).optString(0));
-                int ec = parse(te.optJSONArray(0).optString(1), accent);
-                String line1 = fit(all.toString(), 13, W * .55f - 14);
-                p.setColor(tint(ec, .2f, bg));
-                cv.drawRoundRect((x - 5) * d, (y + 54) * d, (x + width(line1, 13, false) + 5) * d, (y + 73) * d, 6 * d, 6 * d, p);
-                text(line1, x, y + 68, 13, tint(ec, .45f, ink), false, Paint.Align.LEFT);
+                bar(x, y + 86, parse(te.optJSONArray(0).optString(1), accent));
+                text(fit(all.toString(), 13, W * .5f - 20, true), x + 9, y + 86, 13, ink, true, Paint.Align.LEFT);
                 say.append(", 오늘 일정 ").append(all);
             }
 
@@ -272,113 +275,160 @@ public class ShiftWidget extends AppWidgetProvider {
                 day = w0.optJSONObject("daily");
                 if (Math.abs(System.currentTimeMillis() - pf.getLong("wtime", 0)) < 3 * 3600000L) cur = w0.optJSONObject("current");
             } catch (Exception ignored) { }
-            float r = W - 18, right = 0;
+            float right = 0;
             int k = dayIndex(day, now);
             if (city.isEmpty()) {
-                text("앱 설정에서", r, y + 30, 13, muted, false, Paint.Align.RIGHT);
-                text("날씨 지역을 골라 주세요", r, y + 48, 13, muted, false, Paint.Align.RIGHT);
+                text("앱 설정에서", r, y + 46, 13, muted, false, Paint.Align.RIGHT);
+                text("날씨 지역을 골라 주세요", r, y + 64, 13, muted, false, Paint.Align.RIGHT);
             } else if (cur == null && k < 0) {
-                right = width(city, 13, false);
-                text(city, r, y + 13, 13, muted, false, Paint.Align.RIGHT);
-                text("날씨 받는 중", r, y + 40, 14, muted, false, Paint.Align.RIGHT);
+                right = width(city, 12.5f, false);
+                text(city, r, y + 29, 12.5f, muted, false, Paint.Align.RIGHT);
+                text("날씨 받는 중", r, y + 58, 13, muted, false, Paint.Align.RIGHT);
             } else {
                 int code = cur != null ? cur.optInt("weather_code") : num(day, "weather_code", k);
                 String temp = cur != null ? Math.round(cur.optDouble("temperature_2m")) + "°" : num(day, "temperature_2m_max", k) + "°";
-                String sky = fit(city, 13, W * .35f) + " · " + word(code);
-                right = width(sky, 13, false);
-                text(sky, r, y + 13, 13, muted, false, Paint.Align.RIGHT);
-                text(temp, r, y + 46, 30, ink, true, Paint.Align.RIGHT);
-                String ic = icon(code, cur == null || cur.optInt("is_day", 1) == 1);
-                float ix = r - width(temp, 30, true) - 8;
-                text(ic, ix, y + 44, 24, ink, false, Paint.Align.RIGHT);
+                String sky = fit(city, 12.5f, W * .35f, false) + " " + word(code);
+                right = width(sky, 12.5f, false);
+                text(sky, r, y + 29, 12.5f, muted, false, Paint.Align.RIGHT);
+                text(temp, r, y + 64, 31, ink, true, Paint.Align.RIGHT);
+                float ix = r - width(temp, 31, true) - 24;
+                weather(icon(code, cur == null || cur.optInt("is_day", 1) == 1), ix, y + 53, 15);
                 if (air >= 0) {
-                    float ax = ix - width(ic, 24, false) - 10 - width("미세먼지", 11, false) / 2;
-                    text("미세먼지", ax, y + 30, 11, muted, false, Paint.Align.CENTER);
-                    text(DUST[air], ax, y + 47, 15, DUST_C[air], true, Paint.Align.CENTER);
+                    float ax = ix - 27 - width("미세먼지", 10.5f, false) / 2;
+                    text("미세먼지", ax, y + 46, 10.5f, muted, false, Paint.Align.CENTER);
+                    text(DUST[air], ax, y + 62, 14, DUST_C[air], true, Paint.Align.CENTER);
                 }
-                if (k >= 0) text(num(day, "temperature_2m_min", k) + "° / " + num(day, "temperature_2m_max", k) + "°  ☂ " + num(day, "precipitation_probability_max", k) + "%", r, y + 68, 13, ink, false, Paint.Align.RIGHT);
+                if (k >= 0) text(num(day, "temperature_2m_min", k) + "° / " + num(day, "temperature_2m_max", k) + "°   비 " + num(day, "precipitation_probability_max", k) + "%", r, y + 86, 12.5f, muted, false, Paint.Align.RIGHT);
                 say.append(", ").append(city).append(' ').append(word(code)).append(' ').append(temp);
                 if (air >= 0) say.append(", 미세먼지 ").append(DUST[air]).append(real != null ? " (" + stn + " 측정소)" : "");
             }
             JSONArray hd = hol(today);
             if (hd != null) {
-                float hx = x + width(date, 13, false) + 7, room = r - right - 10 - hx;
-                boolean red = hd.optInt(1) == 0;
-                if (room > 30) text(fit(hd.optString(0), 13, room), hx, y + 13, 13, red ? RED : ink, false, Paint.Align.LEFT);
+                float hx = x + width(date, 12.5f, false) + 7, room = r - right - 10 - hx;
+                if (room > 30) text(fit(hd.optString(0), 12.5f, room, false), hx, y + 29, 12.5f, hd.optInt(1) == 0 ? RED : ink, false, Paint.Align.LEFT);
                 say.append(", 오늘 ").append(hd.optString(0));
             }
             if (!strip) return;
-            float top = Math.max(y + (far > 0 ? 102 : 80), H - 96);
-            // 위젯을 크게 늘려 가운데가 비면 다가오는 일정을 적는다
-            int rows = far > 0 ? 0 : (int) ((top - y - 80 - 24) / 23), used = 0;
+            float top = Math.max(far > 0 ? 116 : 94, H - 106);
+            // 위젯을 크게 늘려 가운데가 비면 다가오는 일정과 메모를 적는다
+            int rows = far > 0 ? 0 : (int) ((top - 126) / 25), used = 0;
             if (far > 0) {
                 LocalDate dt = LocalDate.ofEpochDay(far);
                 JSONArray a = plans(far).optJSONArray(0);
                 String when = dt.getMonthValue() + "/" + dt.getDayOfMonth() + " " + WD[dt.getDayOfWeek().getValue() - 1];
-                float ly = (y + 74 + top) / 2 + 5, fx = x + width(when, 13, false) + 8;
-                text(when, x, ly, 13, muted, false, Paint.Align.LEFT);
-                p.setColor(parse(a.optString(1), muted));
-                cv.drawCircle((fx + 4) * d, (ly - 4.5f) * d, 4 * d, p);
+                float ly = (90 + top) / 2 + 5, fx = x + 9 + width(when, 12.5f, false) + 7;
+                bar(x, ly, parse(a.optString(1), muted));
+                text(when, x + 9, ly, 12.5f, muted, false, Paint.Align.LEFT);
                 String more = plans(far).length() > 1 ? " +" + (plans(far).length() - 1) : "";
-                text(fit(a.optString(0), 13, W - 18 - fx - 13 - width(more, 13, false)) + more, fx + 13, ly, 13, ink, false, Paint.Align.LEFT);
+                text(fit(a.optString(0), 13, r - fx - width(more, 13, true), true) + more, fx, ly, 13, ink, true, Paint.Align.LEFT);
                 say.append(", 다음 일정 ").append(dt.getDayOfMonth()).append("일 ").append(a.optString(0));
             }
             if (rows > 0) for (int n = today; n <= today + 60 && used < rows; n++) {
                 JSONArray a = plans(n);
                 LocalDate dt = LocalDate.ofEpochDay(n);
                 for (int i = 0; a != null && i < a.length() && used < rows; i++) {
-                    if (used == 0) text("다가오는 일정 · 메모", x, y + 96, 12, muted, false, Paint.Align.LEFT);
-                    float ly = y + 118 + 23 * used++;
-                    int ec = parse(a.optJSONArray(i).optString(1), muted);
-                    if (i == 0) text(n == today ? "오늘" : dt.getMonthValue() + "/" + dt.getDayOfMonth() + " " + WD[dt.getDayOfWeek().getValue() - 1], x, ly, 14, muted, false, Paint.Align.LEFT);
-                    p.setColor(ec);
-                    cv.drawCircle((x + 66) * d, (ly - 5) * d, 4 * d, p);
-                    String t1 = fit(a.optJSONArray(i).optString(0), 15, W - 18 - x - 78);
-                    text(t1, x + 78, ly, 15, ink, false, Paint.Align.LEFT);
+                    if (used == 0) text("다가오는 일정", x, 118, 12, muted, false, Paint.Align.LEFT);
+                    float ly = 144 + 25 * used++;
+                    bar(x, ly, parse(a.optJSONArray(i).optString(1), muted));
+                    if (i == 0) text(n == today ? "오늘" : dt.getMonthValue() + "/" + dt.getDayOfMonth() + " " + WD[dt.getDayOfWeek().getValue() - 1], x + 13, ly, 13, muted, false, Paint.Align.LEFT);
+                    String t1 = fit(a.optJSONArray(i).optString(0), 14.5f, r - x - 70, true);
+                    text(t1, x + 70, ly, 14.5f, ink, true, Paint.Align.LEFT);
                     say.append(used == 1 ? ", 다가오는 일정 " : ", ").append(dt.getDayOfMonth()).append("일 ").append(t1);
                 }
             }
-            p.setColor(line);
-            cv.drawRect(18 * d, top * d, r * d, top * d + Math.max(1, den), p);
+            // 앞으로 며칠: 앱 달력과 같이 휴무는 날짜에 빨간 동그라미
+            p.setColor(soft);
+            cv.drawRoundRect(10 * d, top * d, (W - 10) * d, (top + 96) * d, 20 * d, 20 * d, p);
             int cols = W >= 300 ? 6 : 5;
-            float cw = (W - 24) / cols;
-            // 앞으로 며칠 안에 공휴일이나 같이 보는 일정이 있을 때만 이름 줄을 끼운다. 같은 날이면 일정을 쓰고, 공휴일은 빨간 날짜로 남는다
-            boolean names = false;
-            for (int i = 1; i <= cols; i++) { JSONArray a = hol(today + i); names |= (a != null && a.optInt(1) <= 1) || plans(today + i) != null; }
-            float a1 = names ? 14 : 18, a2 = names ? 19 : 24, a3 = names ? 40 : 48, a4 = names ? 35 : 41, a5 = names ? 70 : 67, a6 = names ? 86 : 84;
+            float cw = (W - 28) / cols;
+            String rest = "";
+            JSONArray sh0 = st.optJSONArray("shifts");
+            for (int i = 0; sh0 != null && i < sh0.length() && rest.isEmpty(); i++) if (sh0.optJSONObject(i) != null && sh0.optJSONObject(i).optBoolean("off")) rest = sh0.optJSONObject(i).optString("id");
             for (int i = 0; i < cols; i++) {
                 LocalDate dt = now.plusDays(i + 1);
-                float cx = 12 + cw * i + cw / 2;
+                float cx = 14 + cw * i + cw / 2;
                 int wd = dt.getDayOfWeek().getValue();
-                JSONArray ho = hol(today + i + 1);
-                boolean red = ho != null && ho.optInt(1) == 0;
-                JSONArray de = plans(today + i + 1);
+                JSONArray ho = hol(today + i + 1), de = plans(today + i + 1);
+                JSONObject sh = shift(today + i + 1);
+                boolean red = wd == 7 || (ho != null && ho.optInt(1) == 0), isOff = sh != null && sh.optBoolean("off");
+                String dn = "" + dt.getDayOfMonth();
+                float a = width(WD[wd - 1], 11, false), b = Math.max(width(dn, 13, true), 16), nx = cx - (a + 8 + b) / 2 + a + 8 + b / 2;
+                text(WD[wd - 1], cx - (a + 8 + b) / 2, top + 21, 11, red ? RED : wd == 6 ? BLUE : muted, false, Paint.Align.LEFT);
+                text(dn, nx, top + 21.5f, 13, red ? RED : wd == 6 ? BLUE : ink, true, Paint.Align.CENTER);
+                if (isOff) {
+                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.4f * d); p.setColor(REST);
+                    cv.drawCircle(nx * d, (top + 17) * d, 11 * d, p);
+                    p.setStyle(Paint.Style.FILL);
+                }
+                // 그냥 휴무는 동그라미로 충분하다. 연차처럼 따로 만든 휴무만 글자를 남긴다
+                boolean letter = sh != null && !(isOff && rest.equals(sh.optString("id"))), named = de != null || (ho != null && ho.optInt(1) <= 1);
+                if (letter) text(sh.optString("short"), cx, top + (named ? 41 : 44), 12.5f, tint(color(sh), .72f, ink), true, Paint.Align.CENTER);
+                float ny = top + (letter ? 53 : 46);
                 if (de != null) {
-                    int ec = parse(de.optJSONArray(0).optString(1), accent);
-                    String more = de.length() > 1 ? "+" + (de.length() - 1) : "", et = fit(de.optJSONArray(0).optString(0), 10, cw - 8 - width(more, 10, false)) + more;
-                    float ew = width(et, 10, false) / 2 + 3;
-                    p.setColor(tint(ec, .2f, bg));
-                    cv.drawRoundRect((cx - ew) * d, (top + 42) * d, (cx + ew) * d, (top + 55.5f) * d, 4 * d, 4 * d, p);
-                    text(et, cx, top + 52, 10, tint(ec, .45f, ink), false, Paint.Align.CENTER);
+                    String more = de.length() > 1 ? "+" + (de.length() - 1) : "", et = fit(de.optJSONArray(0).optString(0), 9.5f, cw - 4 - width(more, 9.5f, true), true) + more;
+                    text(et, cx, ny, 9.5f, tint(parse(de.optJSONArray(0).optString(1), accent), .6f, ink), true, Paint.Align.CENTER);
                     say.append(", ").append(dt.getDayOfMonth()).append("일 일정 ").append(de.optJSONArray(0).optString(0)).append(more);
                 }
                 if (ho != null && ho.optInt(1) <= 1) {
-                    if (de == null) text(fit(ho.optString(0), 10, cw - 2), cx, top + 52, 10, red ? RED : ink, false, Paint.Align.CENTER);
+                    if (de == null) text(fit(ho.optString(0), 9.5f, cw - 2, true), cx, ny, 9.5f, ho.optInt(1) == 0 ? RED : muted, true, Paint.Align.CENTER);
                     say.append(", ").append(dt.getDayOfMonth()).append("일 ").append(ho.optString(0));
-                }
-                text(WD[wd - 1] + " " + dt.getDayOfMonth(), cx, top + a1, 12, wd == 7 || red ? RED : wd == 6 ? 0xff4b7bec : muted, false, Paint.Align.CENTER);
-                JSONObject sh = shift(today + i + 1);
-                if (sh != null) {
-                    p.setColor(tint(color(sh), .2f, bg));
-                    float hw = Math.min(cw / 2 - 3, 21);
-                    cv.drawRoundRect((cx - hw) * d, (top + a2) * d, (cx + hw) * d, (top + a3) * d, 8 * d, 8 * d, p);
-                    text(sh.optString("short"), cx, top + a4, 14, tint(color(sh), .58f, ink), true, Paint.Align.CENTER);
                 }
                 int j = dayIndex(day, dt);
                 if (j >= 0) {
-                    text(icon(num(day, "weather_code", j), true), cx, top + a5, 15, ink, false, Paint.Align.CENTER);
-                    text(num(day, "temperature_2m_min", j) + "/" + num(day, "temperature_2m_max", j) + "°", cx, top + a6, 11, muted, false, Paint.Align.CENTER);
+                    weather(icon(num(day, "weather_code", j), true), cx, top + 65, 9.5f);
+                    text(num(day, "temperature_2m_min", j) + "/" + num(day, "temperature_2m_max", j) + "°", cx, top + 87, 10.5f, muted, false, Paint.Align.CENTER);
                 }
+            }
+        }
+
+        /** 일정 앞의 짧은 색 막대. y 는 글자 밑선 */
+        private void bar(float x, float y, int color) {
+            p.setColor(color);
+            cv.drawRoundRect(x * d, (y - 12) * d, (x + 3.5f) * d, (y + 3) * d, 2 * d, 2 * d, p);
+        }
+        private void dot(float x, float y, float r, int color) { p.setColor(color); cv.drawCircle(x * d, y * d, r * d, p); }
+        private void stroke(float x1, float y1, float x2, float y2, float w, int color) {
+            p.setColor(color); p.setStrokeWidth(w * d); p.setStrokeCap(Paint.Cap.ROUND);
+            cv.drawLine(x1 * d, y1 * d, x2 * d, y2 * d, p);
+        }
+        private void cloud(float x, float y, float r, int c) {
+            dot(x - r * .42f, y + r * .18f, r * .38f, c); dot(x + r * .05f, y - r * .12f, r * .52f, c); dot(x + r * .52f, y + r * .2f, r * .36f, c);
+            cv.drawRoundRect((x - r * .45f) * d, (y + r * .1f) * d, (x + r * .55f) * d, (y + r * .56f) * d, r * .2f * d, r * .2f * d, p);
+        }
+        /** 날씨 그림. x, y 는 가운데, r 은 반지름 */
+        private void weather(String k, float x, float y, float r) {
+            int sun = 0xffffb020, light = tint(0xff8fa3c4, .68f, bg), dark = tint(0xff7488ad, .85f, bg);
+            switch (k) {
+                case "sun":
+                    dot(x, y, r * .48f, sun);
+                    for (int i = 0; i < 8; i++) {
+                        float cs = (float) Math.cos(i * Math.PI / 4), sn = (float) Math.sin(i * Math.PI / 4);
+                        stroke(x + cs * r * .72f, y + sn * r * .72f, x + cs * r * .92f, y + sn * r * .92f, r * .17f, sun);
+                    }
+                    break;
+                case "moon":
+                    Path m = new Path(), cut = new Path();
+                    m.addCircle((x - r * .05f) * d, y * d, r * .78f * d, Path.Direction.CW);
+                    cut.addCircle((x + r * .33f) * d, (y - r * .24f) * d, r * .66f * d, Path.Direction.CW);
+                    m.op(cut, Path.Op.DIFFERENCE);
+                    p.setColor(0xfff0c04a);
+                    cv.drawPath(m, p);
+                    break;
+                case "part": dot(x + r * .38f, y - r * .34f, r * .42f, sun); cloud(x - r * .08f, y + r * .14f, r * .9f, light); break;
+                case "cloud": cloud(x, y, r, light); break;
+                case "fog":
+                    for (int i = -1; i < 2; i++) stroke(x - r * (i == 0 ? .7f : .5f), y + i * r * .42f, x + r * (i == 0 ? .5f : .7f), y + i * r * .42f, r * .2f, light);
+                    break;
+                default:
+                    cloud(x, y - r * .24f, r * .92f, dark);
+                    if (k.equals("bolt")) {
+                        stroke(x + r * .12f, y + r * .3f, x - r * .1f, y + r * .6f, r * .17f, sun);
+                        stroke(x - r * .1f, y + r * .6f, x + r * .14f, y + r * .6f, r * .17f, sun);
+                        stroke(x + r * .14f, y + r * .6f, x - r * .06f, y + r * .92f, r * .17f, sun);
+                    } else for (int i = -1; i < 2; i++) {
+                        if (k.equals("snow")) dot(x + i * r * .4f, y + r * (i == 0 ? .78f : .58f), r * .13f, 0xff8cc4f5);
+                        else stroke(x + i * r * .4f + r * .06f, y + r * .5f, x + i * r * .4f - r * .08f, y + r * .84f, r * .16f, 0xff4a8cf0);
+                    }
             }
         }
 
@@ -390,7 +440,7 @@ public class ShiftWidget extends AppWidgetProvider {
             JSONArray a = pal == null ? null : pal.optJSONArray(dark ? "d" : "l");
             if (a == null || a.length() < 7) return;
             bg = parse(a.optString(1), bg); ink = parse(a.optString(2), ink); muted = parse(a.optString(3), muted);
-            line = parse(a.optString(4), line); accent = parse(a.optString(6), accent);
+            soft = parse(a.optString(dark ? 5 : 0), soft); accent = parse(a.optString(6), accent);
         }
 
         /** [이름, 종류]. 종류 0 은 공휴일, 1 은 명절처럼 많이 챙기는 날. 웹앱이 넘겨준다 */
@@ -420,13 +470,14 @@ public class ShiftWidget extends AppWidgetProvider {
             return a == null ? 0 : (int) Math.round(a.optDouble(i, 0));
         }
         private void font(float size, boolean bold) {
-            p.setTypeface(Typeface.create(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL));
+            p.setTypeface(bold ? heavy : medium);
+            p.setLetterSpacing(-.02f);
             p.setTextSize(size * d);
         }
         private float width(String s, float size, boolean bold) { font(size, bold); return p.measureText(s) / d; }
-        private String fit(String s, float size, float max) {
-            if (width(s, size, false) <= max) return s;
-            while (s.length() > 1 && width(s + "…", size, false) > max) s = s.substring(0, s.length() - 1);
+        private String fit(String s, float size, float max, boolean bold) {
+            if (width(s, size, bold) <= max) return s;
+            while (s.length() > 1 && width(s + "…", size, bold) > max) s = s.substring(0, s.length() - 1);
             return s + "…";
         }
         private void text(String s, float x, float y, float size, int color, boolean bold, Paint.Align al) {

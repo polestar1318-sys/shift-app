@@ -430,12 +430,12 @@ body{letter-spacing:-.01em}
 #cal .cell .memo,#cal .cell .ev{font-weight:700}#cal .cell .memo::before{background:#ffcf5c}
 #monBar{border-radius:16px}#p-home.other #calCard{border-radius:28px}#p-home.other #calHead{border-radius:28px 28px 0 0}
 .toast{border-radius:22px}
-/* 오늘은 숫자 밑 파란 밑줄로만 표시한다 */
-#cal .cell.today .num{position:relative;background:none;color:var(--ink);font-weight:800;font-size:18.5px;margin-bottom:4px}
+/* 오늘은 칸 전체를 둥근 직사각형으로 칠한다 */
+#cal .cell.today{background:color-mix(in srgb,#2f7df6 20%,var(--page));border-radius:14px}
+[data-theme=dark] #cal .cell.today{background:color-mix(in srgb,#4b8df8 40%,var(--page))}
+#cal .cell.today .num{background:none;color:var(--ink);font-weight:800;font-size:18.5px}
 #cal .cell.today.sun .num,#cal .cell.today.red .num{color:var(--red)}
-#cal .cell.today.rest .num{box-shadow:inset 0 0 0 2.5px var(--rest);margin-bottom:8px}
-#cal .cell.today .num::after{content:'';position:absolute;left:50%;bottom:-2px;width:30px;height:5px;margin-left:-15px;border-radius:3px;background:#2f7df6}
-#cal .cell.today.rest .num::after{bottom:-8px}
+#cal .cell.today.rest .num{box-shadow:inset 0 0 0 2.5px var(--rest)}
 /* 달력 밑 공휴일 목록은 사용자가 필요 없다고 해서 숨긴다. 달력 칸의 공휴일 이름은 그대로 */
 #daysCard{display:none}
 #padCard{padding:20px 22px 16px}#padCard h2{margin:0 0 6px;font-size:15px}#padCard h2 small{margin-left:8px;font-size:13px;font-weight:500;color:var(--muted)}

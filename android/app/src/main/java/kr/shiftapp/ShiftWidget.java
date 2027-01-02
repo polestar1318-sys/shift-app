@@ -253,21 +253,21 @@ public class ShiftWidget extends AppWidgetProvider {
             float x = 22, r = W - 22, y = strip ? 0 : Math.max(-13, (H - 116) / 2);
             LocalDate now = LocalDate.now();
             String date = now.getMonthValue() + "월 " + now.getDayOfMonth() + "일 " + WD[now.getDayOfWeek().getValue() - 1] + "요일";
-            text(date, x, y + 31, 12.5f, muted, false, Paint.Align.LEFT);
+            float top = Math.max(far > 0 ? 130 : 110, H - 98);
+            // 위젯을 크게 늘려 가운데가 비면 다가오는 일정과 메모를 적는다
+            int rows = !strip || far > 0 ? 0 : Math.max(0, (int) ((top - 128) / 25));
             String name = t.optString("name");
             StringBuilder stn = new StringBuilder();
             double[] real = measured(pf, stn);
             int air = real != null ? dust((float) real[0], (float) real[1]) : pf.contains("pm10") && Math.abs(System.currentTimeMillis() - pf.getLong("dtime", 0)) < 3 * 3600000L ? dust(pf.getFloat("pm10", 0), pf.getFloat("pm25", 0)) : -1;
-            float size = 34;
-            while (size > 14 && width(name, size, true) > W * .5f - 12) size -= 1;
-            text(name, x - 1, y + 69, size, tint(color(t), .62f, ink), true, Paint.Align.LEFT);
             boolean off = t.optBoolean("off");
             String nextT = "", nextV = "";
             for (int i = 1; i <= 60; i++) {
                 JSONObject n = shift(today + i);
                 if (n != null && n.optBoolean("off") != off) { nextT = off ? "다음 출근" : "다음 휴무"; nextV = i == 1 ? "내일" : i + "일 뒤"; break; }
             }
-            JSONArray te = plans(today);
+            // 오늘 일정은 한 곳에만 적는다. 가운데 목록이 있으면 거기 맨 위에 나온다
+            JSONArray te = rows > 0 ? null : plans(today);
             say.append(date).append(' ').append(name).append(", ").append(nextT).append(' ').append(nextV);
             if (te == null) {
                 text(nextT, x, y + 91, 12.5f, muted, false, Paint.Align.LEFT);
@@ -287,9 +287,10 @@ public class ShiftWidget extends AppWidgetProvider {
                 day = w0.optJSONObject("daily");
                 if (Math.abs(System.currentTimeMillis() - pf.getLong("wtime", 0)) < 3 * 3600000L) cur = w0.optJSONObject("current");
             } catch (Exception ignored) { }
-            float right = 0;
+            float right = 0, side = 84;
             int k = dayIndex(day, now);
             if (city.isEmpty()) {
+                side = width("날씨 지역을 골라 주세요", 13, false);
                 text("앱 설정에서", r, y + 46, 13, muted, false, Paint.Align.RIGHT);
                 text("날씨 지역을 골라 주세요", r, y + 64, 13, muted, false, Paint.Align.RIGHT);
             } else if (cur == null && k < 0) {
@@ -304,22 +305,30 @@ public class ShiftWidget extends AppWidgetProvider {
                 right = gw + width(place, 12.5f, false);
                 text(place, r - right, y + 31, 12.5f, muted, false, Paint.Align.LEFT);
                 if (air >= 0) text(grade, r - gw, y + 31, 12.5f, DUST_C[air], true, Paint.Align.LEFT);
+                side = width(temp, 34, false) + 33;
                 text(temp, r + 3, y + 69, 34, ink, false, Paint.Align.RIGHT);
                 weather(icon(code, cur == null || cur.optInt("is_day", 1) == 1), r - width(temp, 34, false) - 20, y + 57, 13);
                 if (k >= 0) text(num(day, "temperature_2m_min", k) + "° / " + num(day, "temperature_2m_max", k) + "°   비 " + num(day, "precipitation_probability_max", k) + "%", r, y + 91, 12.5f, muted, false, Paint.Align.RIGHT);
                 say.append(", ").append(city).append(' ').append(word(code)).append(' ').append(temp);
                 if (air >= 0) say.append(", 미세먼지 ").append(DUST[air]).append(real != null ? " (" + stn + " 측정소)" : "");
             }
+            // 날짜와 근무를 한 줄에 나란히. 자리가 모자라면 요일을 짧게 하고, 그래도 모자라면 같이 줄인다
+            float f = 1, left = r - side - 10 - x;
+            String dl = date;
+            while (f > .5f && width(dl, 20 * f, true) + 9 * f + width(name, 31 * f, true) > left) {
+                if (f < .9f && dl.endsWith("요일")) { dl = dl.substring(0, dl.length() - 2); f = 1; } else f -= .02f;
+            }
+            text(dl, x, y + 68, 20 * f, ink, true, Paint.Align.LEFT);
+            text(name, x + width(dl, 20 * f, true) + 9 * f, y + 68, 31 * f, tint(color(t), .62f, ink), true, Paint.Align.LEFT);
+            text("오늘", x, y + 31, 12.5f, muted, false, Paint.Align.LEFT);
             JSONArray hd = hol(today);
             if (hd != null) {
-                float hx = x + width(date, 12.5f, false) + 7, room = r - right - 10 - hx;
+                float hx = x + width("오늘", 12.5f, false) + 7, room = r - right - 10 - hx;
                 if (room > 30) text(fit(hd.optString(0), 12.5f, room, false), hx, y + 31, 12.5f, hd.optInt(1) == 0 ? RED : ink, false, Paint.Align.LEFT);
                 say.append(", 오늘 ").append(hd.optString(0));
             }
             if (!strip) return;
-            float top = Math.max(far > 0 ? 130 : 110, H - 98);
-            // 위젯을 크게 늘려 가운데가 비면 다가오는 일정과 메모를 적는다
-            int rows = far > 0 ? 0 : (int) ((top - 128) / 25), used = 0, all = 0;
+            int used = 0, all = 0;
             if (far > 0) {
                 LocalDate dt = LocalDate.ofEpochDay(far);
                 JSONArray a = plans(far).optJSONArray(0);
@@ -369,12 +378,12 @@ public class ShiftWidget extends AppWidgetProvider {
                 // 그냥 휴무는 동그라미로 충분하다. 연차처럼 따로 만든 휴무만 글자를 남긴다
                 boolean letter = sh != null && !(isOff && rest.equals(sh.optString("id"))), named = de != null || (ho != null && ho.optInt(1) <= 1);
                 if (letter) {
-                    float ly = top + (named ? 46 : 48), hw = Math.max(12, width(sh.optString("short"), 11, true) / 2 + 6);
+                    float ly = top + (named ? 45.5f : 48), hw = Math.max(12, width(sh.optString("short"), 11, true) / 2 + 6);
                     p.setColor(tint(color(sh), .17f, bg));
                     cv.drawRoundRect((cx - hw) * d, (ly - 11.5f) * d, (cx + hw) * d, (ly + 3.5f) * d, 7.5f * d, 7.5f * d, p);
                     text(sh.optString("short"), cx, ly, 11, tint(color(sh), .62f, ink), true, Paint.Align.CENTER);
                 }
-                float ny = top + (letter ? 58.5f : 50);
+                float ny = top + (letter ? 57.5f : 50);
                 if (de != null) {
                     String more = de.length() > 1 ? "+" + (de.length() - 1) : "", et = fit(de.optJSONArray(0).optString(0), 9.5f, cw - 4 - width(more, 9.5f, true), true) + more;
                     text(et, cx, ny, 9.5f, ink, true, Paint.Align.CENTER);
@@ -386,8 +395,8 @@ public class ShiftWidget extends AppWidgetProvider {
                 }
                 int j = dayIndex(day, dt);
                 if (j >= 0) {
-                    weather(icon(num(day, "weather_code", j), true), cx, top + 67, 8);
-                    text(num(day, "temperature_2m_min", j) + "/" + num(day, "temperature_2m_max", j) + "°", cx, top + 86, 10, muted, false, Paint.Align.CENTER);
+                    weather(icon(num(day, "weather_code", j), true), cx, top + 69.5f, 7.5f);
+                    text(num(day, "temperature_2m_min", j) + "/" + num(day, "temperature_2m_max", j) + "°", cx, top + 87.5f, 10, muted, false, Paint.Align.CENTER);
                 }
             }
         }

@@ -438,7 +438,7 @@ body{letter-spacing:-.01em}
 #cal .cell.today.rest .num::after{bottom:-6px}
 /* 달력 밑 공휴일 목록은 사용자가 필요 없다고 해서 숨긴다. 달력 칸의 공휴일 이름은 그대로 */
 #daysCard{display:none}
-#padCard{padding:20px 22px 16px}#padCard h2{margin:0 0 6px;font-size:15px}
+#padCard{padding:20px 22px 16px}#padCard h2{margin:0 0 6px;font-size:15px}#padCard h2 small{margin-left:8px;font-size:13px;font-weight:500;color:var(--muted)}
 #pad{display:block;width:100%;min-height:112px;border:0;outline:0;background:none;color:inherit;font:inherit;font-size:16px;line-height:1.75;padding:0;resize:none;overflow:hidden}#pad::placeholder{color:var(--muted);opacity:.75}
 </style>
 </head>
@@ -467,7 +467,7 @@ body{letter-spacing:-.01em}
         <p class="hint" id="calTip"><i></i><span>휴무 · 날짜를 길게 누르면 메모</span></p>
         <div class="stats" id="stats"></div>
       </div>
-      <div class="card" id="padCard"><h2>메모장</h2><textarea id="pad" maxlength="5000" rows="4" placeholder="살 것, 할 일, 아무거나 적어 두세요" aria-label="메모장"></textarea></div>
+      <div class="card" id="padCard"><h2>메모장<small id="padWith" hidden>가족과 같이 써요</small></h2><textarea id="pad" maxlength="5000" rows="4" placeholder="살 것, 할 일, 아무거나 적어 두세요" aria-label="메모장"></textarea></div>
       <div class="card" id="daysCard" hidden><h2 id="daysT"></h2><ul id="days"></ul></div>
       <button class="btn wide" id="mineBtn" hidden style="margin-top:0">내 근무표 만들기</button>
     </div>
@@ -960,13 +960,10 @@ body{letter-spacing:-.01em}
   }
 
   function renderSummary(){
-    var el=$('#summary'), t=shiftAt(todayN), i, s, nx='';
-    if(!t){el.style.removeProperty('--c');el.innerHTML='<div class="now" style="color:var(--ink)">근무가 비어 있어요. 설정에서 맞춰 주세요.</div>';return}
-    el.style.setProperty('--c',t.color);
-    for(i=1;i<=400;i++){s=shiftAt(todayN+i); if(s&&!!s.off!==!!t.off){nx=(i===1?'내일':i+'일 뒤')+' · '+fmt(todayN+i);break}}
-    var tm=shiftAt(todayN+1), nt=S.notes[todayN];
-    el.innerHTML='<div class="now"><small>오늘 '+fmt(todayN)+'</small><b>'+esc(t.name)+'</b>'+(holTxt(todayN)?'<small class="td'+(isRed(todayN)?' r':'')+'">'+esc(holTxt(todayN))+'</small>':'')+'</div>'+(nt?'<div class="memo">'+esc(nt)+'</div>':'')+(EVD[todayN]?'<div class="evs">'+EVD[todayN].map(function(e){return '<div><i style="--e:'+EVC[e.c]+'"></i><span>'+esc(e.x)+(e.b?' <small>'+esc(e.b)+'</small>':'')+'</span></div>'}).join('')+'</div>':'')+
-      '<div class="next"><div><small>내일</small>'+esc(tm?tm.name:'-')+'</div><div><small>'+(t.off?'다음 출근':'다음 휴무')+'</small>'+(nx||'없음')+'</div></div>';
+    var el=$('#summary'), t=shiftAt(todayN);
+    /* 오늘 근무 상자는 달력과 겹쳐서 뺐다. 근무가 비어 있을 때 안내만 보인다 */
+    el.hidden=!!t||!!VIEW;
+    if(!t){el.style.removeProperty('--c');el.innerHTML='<div class="now" style="color:var(--ink)">근무가 비어 있어요. 설정에서 맞춰 주세요.</div>'}
   }
 
   /* ---------- 패턴 설정 ---------- */
@@ -1313,19 +1310,49 @@ body{letter-spacing:-.01em}
     if(v!==old){if(v) S.notes[sheetN]=v; else delete S.notes[sheetN]; save(); renderSummary(); renderCal($('#cal'),'view')}
     sheetN=null;
   }
-  /* 메모장: 날짜와 상관없이 끄적이는 곳. 이 폰과 백업에만 있고 위젯과 가족에게는 안 간다 */
+  /* 메모장: 날짜와 상관없이 끄적이는 곳. 가족용 링크를 만들었으면 가족과 함께 쓰고, 위젯에는 안 간다.
+     padShown = 글칸의 글이 어디서 시작했는지. 그사이 가족이 고친 것과 합칠 때 쓴다 */
+  var padShown='', padT=0, padAt=0, padShowT=0;
+  function padText(){return shared()&&PAD?PAD.x:typeof S.pad==='string'?S.pad:''}
+  function padGrow(){var p=$('#pad'); if(!p.offsetHeight) return; p.style.height='auto'; p.style.height=p.scrollHeight+'px'}
+  function padKeep(){
+    clearTimeout(padT); padT=0; var v=$('#pad').value; if(v===padShown) return;
+    var x=mergeText(padShown,v,padText()); padShown=v;
+    if(shared()&&PAD){PAD.x=x;PAD.out=PAD.x!==PAD.base;savePad()}
+    padMine(x); roomPush(); if(x!==v) padShow();
+  }
+  function padMine(x){if(VIEW||x===(S.pad||'')) return; if(x) S.pad=x; else delete S.pad; save()}
+  /* 쓰는 중에는 글칸을 건드리지 않고, 손을 멈추면 가족이 고친 글을 보여 준다 */
+  function padShow(){
+    clearTimeout(padShowT); var p=$('#pad'), left=1500-(Date.now()-padAt);
+    $('#padCard').hidden=!!VIEW&&!ROOM; $('#padWith').hidden=!shared();
+    if(document.activeElement===p&&left>0){padShowT=wait(padShow,left);return}
+    if(p.value!==padShown){padKeep();if(p.value!==padShown) return}
+    var x=padText(), v=p.value, c=p.selectionStart; padShown=x;
+    if(v!==x){p.value=x; if(document.activeElement===p){c=x.indexOf(v.slice(0,c))===0?c:x.slice(-(v.length-c)||x.length)===v.slice(c)?x.length-(v.length-c):Math.min(c,x.length); p.setSelectionRange(c,c)}}
+    padGrow();
+  }
+  /* 둘이 같은 때 고쳤을 때: 가족이 고친 글(r)에 내가 b에서 더하고 지운 줄을 얹는다 */
+  function mergeText(b,l,r){
+    if(l===b||l===r) return r; if(r===b) return l;
+    var B=b.split('\n'), L=l.split('\n'), o=r?r.split('\n'):[], i, j, k, left=B.slice(), add=[];
+    L.forEach(function(x,i){var k=left.indexOf(x); if(k<0) add.push(i); else left.splice(k,1)});
+    left.forEach(function(x){var k=o.indexOf(x); if(x.trim()&&k>=0) o.splice(k,1)});
+    for(j=0;j<add.length;j++){
+      i=add[j]; if(!L[i].trim()||(o.indexOf(L[i])>=0&&B.indexOf(L[i])<0)) continue;
+      for(k=-1;i>0&&k<0;){i--; if(L[i].trim()) k=o.lastIndexOf(L[i])}
+      o.splice(k<0&&j===0&&add[0]===0?0:k<0?o.length:k+1,0,L[add[j]]);
+    }
+    return o.join('\n').slice(0,6000);
+  }
   (function(){
-    var p=$('#pad'), t=0;
-    if(VIEW){$('#padCard').hidden=true;return}
-    function grow(){if(!p.offsetHeight) return; p.style.height='auto'; p.style.height=p.scrollHeight+'px'}
-    function keep(){clearTimeout(t); t=0; if(p.value===(S.pad||'')) return; if(p.value) S.pad=p.value; else delete S.pad; save()}
-    p.value=typeof S.pad==='string'?S.pad:''; grow();
-    if(document.fonts&&document.fonts.ready) document.fonts.ready.then(grow);
-    window.addEventListener('resize',grow);
-    p.addEventListener('input',function(){grow(); clearTimeout(t); t=setTimeout(keep,500)});
-    p.addEventListener('blur',keep); window.addEventListener('pagehide',keep);
-    document.addEventListener('visibilitychange',function(){if(document.hidden) keep(); else grow()});
-    p.addEventListener('focus',grow);
+    var p=$('#pad');
+    if(document.fonts&&document.fonts.ready) document.fonts.ready.then(padGrow);
+    window.addEventListener('resize',padGrow);
+    p.addEventListener('input',function(){padAt=Date.now(); padGrow(); clearTimeout(padT); padT=setTimeout(padKeep,700)});
+    p.addEventListener('blur',function(){padKeep();padShow()}); window.addEventListener('pagehide',padKeep);
+    document.addEventListener('visibilitychange',function(){if(document.hidden) padKeep(); else padGrow()});
+    p.addEventListener('focus',padGrow);
   })();
   /* 달력을 좌우로 밀면 달이 바뀐다 */
   var tx=null,ty=0;
@@ -1531,6 +1558,37 @@ body{letter-spacing:-.01em}
   try{ROOM=VIEW?(FEED&&FEED.r?{i:FEED.r.i,k:FEED.r.k}:null):JSON.parse(localStorage.getItem(RKEY)); if(!roomOk(ROOM)) ROOM=null}catch(e){}
   try{EV=JSON.parse(localStorage.getItem(EKEY))}catch(e){}
   if(!EV||!EV.items||!EV.out||!ROOM||EV.i!==ROOM.i) EV={i:ROOM?ROOM.i:'',items:{},out:{}};
+  /* 같이 쓰는 메모장. x = 지금 글, base = 서버에 있다고 확인한 글, out = 보낼 것이 있음 */
+  var PKEY=VIEW?'shiftapp-fpad-v1':'shiftapp-pad-v1', PAD=null, padLive=false, PADN=16;
+  function savePad(){try{if(PAD) localStorage.setItem(PKEY,JSON.stringify(PAD)); else localStorage.removeItem(PKEY)}catch(e){}}
+  function padInit(){
+    if(!shared()){PAD=null;return}
+    if(!PAD) try{PAD=JSON.parse(localStorage.getItem(PKEY))}catch(e){}
+    if(!PAD||PAD.i!==ROOM.i||typeof PAD.x!=='string'||typeof PAD.base!=='string') PAD={i:ROOM.i,w:rnd(6),x:'',base:''};
+    if(!VIEW) PAD.x=typeof S.pad==='string'?S.pad:'';
+    PAD.out=PAD.x!==PAD.base; savePad();
+  }
+  /* 서버는 한 칸에 2,000자까지만 받아서, 잠근 글을 잘라 여러 칸에 한꺼번에 올린다 */
+  function padSend(R){
+    var P=PAD, x=P.x;
+    return lock(R.k,JSON.stringify({x:x,w:P.w})).then(function(c){
+      var o={}, v=rnd(6), t=c.replace('.',''), n=Math.ceil(t.length/1800), i;
+      for(i=0;i<PADN;i++) o['notepad-'+i]=i<n?v+'-'+i+'-'+n+'.'+t.slice(i*1800,(i+1)*1800):null;
+      return send(R,'PATCH','/e',o);
+    }).then(function(){if(PAD===P&&P.x===x){P.out=false;savePad()}});
+  }
+  function padTake(R,o,whole){
+    var h=/^([\w-]+)-0-(\d+)\./.exec(o['notepad-0']||''), t='', i, q;
+    if(h) for(i=0;i<Number(h[2]);i++){q=String(o['notepad-'+i]||''); if(q.indexOf(h[1]+'-'+i+'-'+h[2]+'.')) return Promise.resolve(); t+=q.slice(q.indexOf('.')+1)}
+    else if(!whole) return Promise.resolve();
+    return (h?unlock(R.k,t.slice(0,16)+'.'+t.slice(16)).then(JSON.parse):Promise.resolve({x:'',w:PAD&&PAD.w})).then(function(d){
+      if(ROOM!==R||!PAD||typeof d.x!=='string') return;
+      var x=d.x.slice(0,6000);
+      if(PAD.x===PAD.base) PAD.x=x; else if(d.w!==PAD.w) PAD.x=mergeText(PAD.base,PAD.x,x);
+      PAD.base=x; PAD.out=PAD.x!==x; if(whole) padLive=true;
+      savePad(); padMine(PAD.x); padShow();
+    },function(){});
+  }
   var LKEY='shiftapp-live-v1', LIVE=null, pubT=0, pubBusy=false;
   try{LIVE=VIEW?null:JSON.parse(localStorage.getItem(LKEY))}catch(e){}
   function b64b(u){var s='';for(var i=0;i<u.length;i++) s+=String.fromCharCode(u[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
@@ -1623,19 +1681,19 @@ body{letter-spacing:-.01em}
     var own=!VIEW&&S.setup&&S.pattern.length, s=own?roomSig():'', id, job;
     if(own&&R.last!==s) job=lock(R.k,JSON.stringify(viewData(R.m))).then(function(c){return send(R,'PUT','/s',c)}).then(function(){R.last=s;R.at=stamp();delete R.fresh});
     else {
-      id=Object.keys(EV.out)[0]; if(!id){if(R.err){R.err='';saveRoom();renderLive()} return}
+      id=Object.keys(EV.out)[0]; var pad=!id&&PAD&&PAD.out&&padLive; if(!id&&!pad){if(R.err){R.err='';saveRoom();renderLive()} return}
       var it=EV.items[id], tag=JSON.stringify(it);
-      job=(it?lock(R.k,tag).then(function(c){return send(R,'PUT','/e/'+id,c)}):send(R,'DELETE','/e/'+id)).then(function(){if(ROOM===R&&JSON.stringify(EV.items[id])===tag){delete EV.out[id];saveEv()}});
+      job=pad?padSend(R):(it?lock(R.k,tag).then(function(c){return send(R,'PUT','/e/'+id,c)}):send(R,'DELETE','/e/'+id)).then(function(){if(ROOM===R&&JSON.stringify(EV.items[id])===tag){delete EV.out[id];saveEv()}});
     }
     pushBusy=true; clearTimeout(pushT);
     job.then(function(){R.err='';return true},function(e){
       R.err='net';
       /* 방이 없어졌을 때 */
-      if(e===401&&id){if(VIEW){R.err='off';roomGone()} else roomLost(R)}
+      if(e===401&&(id||pad)){if(VIEW){R.err='off';roomGone()} else roomLost(R)}
       return false;
     }).then(function(more){pushBusy=false; if(ROOM!==R){roomPush();return} saveRoom(); renderLive(); if(more){if(R.last!==undefined||VIEW) roomPush()} else if(R.err==='net'&&!document.hidden) pushT=wait(roomPush,20000)});
   }
-  function roomClear(){roomClose();ROOM=null;gotAll=false;EV={i:'',items:{},out:{}};saveRoom();saveEv();evIndex();evDraw()}
+  function roomClear(){roomClose();ROOM=null;gotAll=false;EV={i:'',items:{},out:{}};PAD=null;savePad();saveRoom();saveEv();evIndex();evDraw();padShow()}
   /* 주인의 다른 폰에서 껐을 때: 정말 없는지 한 번 더 보고 이 폰에서도 끈다 */
   function roomLost(R){
     if(R.fresh) return;
@@ -1648,13 +1706,17 @@ body{letter-spacing:-.01em}
   var es=null, esT=0, inQ=Promise.resolve(), synced=false, gotAll=false;
   function roomOpen(){
     if(!shared()||es||document.hidden) return; clearTimeout(esT);
-    var R=ROOM, me=es=new EventSource(DB+R.i+'.json');
+    var R=ROOM, me=es=new EventSource(DB+R.i+'.json'); padLive=false;
     me.addEventListener('put',function(e){
       var d; try{d=JSON.parse(e.data)}catch(x){return}
       if(d) inQ=inQ.then(function(){if(ROOM===R&&es===me) return take(R,d.path,d.data)}).catch(function(x){console.error('room',x)});
     });
+    me.addEventListener('patch',function(e){
+      var d; try{d=JSON.parse(e.data)}catch(x){return}
+      if(d&&d.path==='/e'&&d.data) inQ=inQ.then(function(){if(ROOM===R&&es===me) return padTake(R,d.data,false)}).then(function(){roomPush()}).catch(function(x){console.error('pad',x)});
+    });
     me.addEventListener('cancel',function(){roomClose();esT=wait(roomOpen,30000)});
-    me.onerror=function(){if(!VIEW&&R===ROOM&&!R.err){R.err='net';renderLive()} if(VIEW&&!gotAll) $('#viewBar small').textContent=seen?'인터넷이 없어 마지막 달력이에요':'불러오지 못했어요. 인터넷을 확인해 주세요'; if(me.readyState===2){roomClose();esT=wait(roomOpen,30000)}};
+    me.onerror=function(){padLive=false; if(!VIEW&&R===ROOM&&!R.err){R.err='net';renderLive()} if(VIEW&&!gotAll) $('#viewBar small').textContent=seen?'인터넷이 없어 마지막 달력이에요':'불러오지 못했어요. 인터넷을 확인해 주세요'; if(me.readyState===2){roomClose();esT=wait(roomOpen,30000)}};
   }
   function roomClose(){if(es){es.close();es=null}}
   function readEv(x){
@@ -1670,7 +1732,8 @@ body{letter-spacing:-.01em}
     var jobs=[], got={}, news=[];
     if(one) got[one[1]]=null;
     var es0=whole?data.e||{}:one?(data===null?{}:Object.fromEntries([[one[1],data]])):path==='/e'?data||{}:{};
-    Object.keys(es0).forEach(function(k){jobs.push(unlock(R.k,es0[k]).then(readEv).then(function(it){got[k]=it},function(){got[k]=null}))});
+    if(whole) jobs.push(padTake(R,es0,true));
+    Object.keys(es0).forEach(function(k){if(k.indexOf('notepad-')) jobs.push(unlock(R.k,es0[k]).then(readEv).then(function(it){got[k]=it},function(){got[k]=null}))});
     var s=whole?data.s:path==='/s'?data:null;
     return Promise.all(jobs).then(function(){
       if(ROOM!==R) return;
@@ -1737,7 +1800,7 @@ body{letter-spacing:-.01em}
     if(VIEW) return;
     if(!S.setup||!S.pattern.length){toast('근무를 먼저 맞춰 주세요');return}
     if(!ROOM) newRoom();
-    if(ROOM.local){delete ROOM.local; ROOM.fresh=1; ROOM.m=$('#whoMemo').checked; EV.out={}; Object.keys(EV.items).forEach(function(k){if(!EV.items[k].b) EV.items[k].b=S.who||''; EV.out[k]=1}); saveEv(); saveRoom(); evIndex(); evDraw(); renderLive(); roomPush(); publishSoon(); wait(roomOpen,1500)}
+    if(ROOM.local){delete ROOM.local; ROOM.fresh=1; ROOM.m=$('#whoMemo').checked; EV.out={}; Object.keys(EV.items).forEach(function(k){if(!EV.items[k].b) EV.items[k].b=S.who||''; EV.out[k]=1}); saveEv(); saveRoom(); evIndex(); evDraw(); renderLive(); padInit(); padShow(); roomPush(); publishSoon(); wait(roomOpen,1500)}
     copyText(roomLink(),'링크를 복사했어요. 가족에게만 보내세요');
   });
   $('#roomOff').addEventListener('click',function(){
@@ -1754,6 +1817,7 @@ body{letter-spacing:-.01em}
     try{localStorage.setItem(SEE,'1')}catch(e){}
     if(location.hash===m[0]) location.reload(); else location.href=here()+m[0];
   });
+  padInit(); padShow();
   if(ROOM){
     evIndex(); roomOpen();
   }
@@ -1773,7 +1837,7 @@ body{letter-spacing:-.01em}
     try{navigator.clipboard.writeText(x).then(function(){toast('앱 링크를 복사했어요. 내 근무는 안 들어가요')},fallback)}catch(e){fallback()}
   });
   if(VIEW){
-    $('#viewBar').hidden=false; $('#openSet').hidden=true; $('#summary').hidden=true; $('#calTip span').textContent=ROOM?'휴무 · 날짜를 누르면 일정':'휴무';
+    $('#viewBar').hidden=false; $('#openSet').hidden=true; $('#calTip span').textContent=ROOM?'휴무 · 날짜를 누르면 일정':'휴무';
     $('#viewBar b').textContent=viewName();
     $('#viewBar small').textContent=FEED?(seen?'저절로 바뀌는 달력':'불러오는 중이에요'):fmt(VIEW.day)+'에 보낸 달력';
     if(FEED&&FEED.r){if(!seen){$('#homeBody').style.display='none';$('#wiz').style.display='none'}}
